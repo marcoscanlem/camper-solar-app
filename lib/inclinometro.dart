@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -862,19 +861,19 @@ class _VehiculoPainter extends CustomPainter {
 
       final altura = 0.22 * u;
 
-      final cuña = Path()
+      final calzo = Path()
         ..moveTo(cx + x - 0.55 * u, suelo)
         ..lineTo(cx + x + 0.55 * u, suelo)
         ..lineTo(cx + x + 0.55 * u, suelo - altura)
         ..close();
 
       canvas.drawPath(
-        cuña,
+        calzo,
         Paint()..color = Colors.amber.shade700,
       );
 
       canvas.drawPath(
-        cuña,
+        calzo,
         Paint()
           ..color = Colors.white.withValues(alpha: 0.35)
           ..style = PaintingStyle.stroke
@@ -1048,11 +1047,11 @@ class _VehiculoPainter extends CustomPainter {
       ..strokeWidth = 0.8;
 
     for (var i = 1; i < 7; i++) {
-      final x = rect.left + rect.width * i / 7;
+      final xl = rect.left + rect.width * i / 7;
 
       canvas.drawLine(
-        Offset(x, rect.top),
-        Offset(x, rect.bottom),
+        Offset(xl, rect.top),
+        Offset(xl, rect.bottom),
         lineas,
       );
     }
