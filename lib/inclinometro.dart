@@ -86,12 +86,12 @@ class _InclinometroPageState extends State<InclinometroPage>
     if (lateral) {
       final lado = _rollC > 0 ? 'derechas' : 'izquierdas';
       partes.add(
-          'Calza las ruedas $lado: ${_cuna(_rollC, _via).toStringAsFixed(1)} cm');
+          'Calza las ruedas $lado:${_cuna(_rollC, _via).toStringAsFixed(1)} cm');
     }
     if (frontal) {
       final eje = _pitchC > 0 ? 'traseras' : 'delanteras';
       partes.add(
-          'Calza las ruedas $eje: ${_cuna(_pitchC, _batalla).toStringAsFixed(1)} cm');
+          'Calza las ruedas $eje:${_cuna(_pitchC, _batalla).toStringAsFixed(1)} cm');
     }
     return partes.join('\n');
   }
@@ -380,7 +380,7 @@ class _TarjetaVehiculo extends StatelessWidget {
           Text(detalle, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 8),
           SizedBox(
-            height: 138,
+            height: 142,
             width: double.infinity,
             child: TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0, end: grados),
@@ -394,7 +394,7 @@ class _TarjetaVehiculo extends StatelessWidget {
                   lateral: lateral,
                   color: color,
                   tinta: cs.onSurface,
-                  relleno: cs.surface,
+                  fondo: cs.surfaceContainerLowest,
                 ),
               ),
             ),
@@ -468,7 +468,8 @@ class _NivelPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: s,
-        style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.w500),
+        style: TextStyle(
+            color: textColor, fontSize: 11, fontWeight: FontWeight.w500),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -577,6 +578,9 @@ class _NivelPainter extends CustomPainter {
       old.nivelado != nivelado;
 }
 
+/// Silueta camper inspirada en la vista de energía de Camper Solar Pro:
+/// carrocería blanca limpia con capuchina marcada, ventanas oscuras y ruedas
+/// con doble aro, animada según el ángulo medido.
 class _VehiculoPainter extends CustomPainter {
   _VehiculoPainter({
     required this.anim,
@@ -585,7 +589,7 @@ class _VehiculoPainter extends CustomPainter {
     required this.lateral,
     required this.color,
     required this.tinta,
-    required this.relleno,
+    required this.fondo,
   }) : super(repaint: anim);
 
   final Animation<double> anim;
@@ -594,7 +598,7 @@ class _VehiculoPainter extends CustomPainter {
   final bool lateral;
   final Color color;
   final Color tinta;
-  final Color relleno;
+  final Color fondo;
 
   static const double _tol = 0.5;
   static const double _exag = 2.5;
@@ -604,12 +608,13 @@ class _VehiculoPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     final suelo = size.height * 0.72;
     final u = math.min(
-      size.width / (lateral ? 6.6 : 10.4),
-      suelo / 5.1,
+      size.width / (lateral ? 6.8 : 10.6),
+      suelo / 5.2,
     );
-    final cx = size.width / 2 + (lateral ? 0 : 0.2 * u);
+    final cx = size.width / 2 + (lateral ? 0 : 0.15 * u);
     final t = anim.value;
 
+    // Línea de referencia horizontal
     final ref = Paint()
       ..color = tinta.withOpacity(0.32)
       ..strokeWidth = 1;
@@ -622,6 +627,7 @@ class _VehiculoPainter extends CustomPainter {
     final grados = (angulo * _exag).clamp(-15.0, 15.0).toDouble();
     canvas.rotate(grados * math.pi / 180 * (lateral ? 1 : -1));
 
+    // Franja del terreno inclinado
     final w = size.width * 1.5;
     canvas.drawRect(
       Rect.fromLTRB(-w, 0, w, 0.35 * u),
@@ -641,6 +647,7 @@ class _VehiculoPainter extends CustomPainter {
       _dibujarLateral(canvas, u, t);
     }
 
+    // Calzo + flecha animada bajo la rueda a calzar
     if (objetivo.abs() > _tol) {
       final x = lateral
           ? (objetivo > 0 ? 1.75 : -1.75) * u
@@ -669,32 +676,27 @@ class _VehiculoPainter extends CustomPainter {
     canvas.restore();
   }
 
-  Paint get _contorno => Paint()
-    ..color = tinta.withOpacity(0.85)
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 2
-    ..strokeJoin = StrokeJoin.round;
+  Paint get _carroceria => Paint()..color = const Color(0xFFF3F5F8);
 
-  Paint get _fino => Paint()
-    ..color = tinta.withOpacity(0.62)
+  Paint get _ventanaOscura => Paint()..color = const Color(0xFF1F2836);
+
+  Paint get _bordeVentana => Paint()
+    ..color = const Color(0xFFD0D7E2)
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.2;
 
-  Paint get _cristal =>
-      Paint()..color = const Color(0xFF7FB8E8).withOpacity(0.45);
-
   void _panelSolar(Canvas canvas, Rect rect, double u, double t) {
     final rr = RRect.fromRectAndRadius(rect, Radius.circular(0.06 * u));
-    canvas.drawRRect(rr, Paint()..color = const Color(0xFF1F3A63));
+    canvas.drawRRect(rr, Paint()..color = const Color(0xFF1E3A5F));
     canvas.drawRRect(
       rr,
       Paint()
-        ..color = const Color(0xFF6C9BEA)
+        ..color = const Color(0xFF60A5FA)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1,
     );
     final celdas = Paint()
-      ..color = const Color(0xFF6C9BEA).withOpacity(0.55)
+      ..color = const Color(0xFF60A5FA).withOpacity(0.55)
       ..strokeWidth = 0.8;
     for (var i = 1; i < 6; i++) {
       final x = rect.left + i * rect.width / 6;
@@ -718,185 +720,46 @@ class _VehiculoPainter extends CustomPainter {
   }
 
   void _rueda(Canvas canvas, double x, double u) {
-    canvas.drawArc(
-      Rect.fromCircle(center: Offset(x, -0.55 * u), radius: 0.68 * u),
-      math.pi,
-      math.pi,
-      false,
-      _contorno,
+    // Recorte / arco del paso de rueda en el color de fondo
+    canvas.drawCircle(
+      Offset(x, -0.55 * u),
+      0.72 * u,
+      Paint()..color = fondo,
+    );
+    // Neumático oscuro
+    canvas.drawCircle(
+      Offset(x, -0.55 * u),
+      0.56 * u,
+      Paint()..color = const Color(0xFF111622),
+    );
+    // Aro claro exterior de la llanta (estilo pantalla energía)
+    canvas.drawCircle(
+      Offset(x, -0.55 * u),
+      0.34 * u,
+      Paint()..color = const Color(0xFFE5E9F0),
+    );
+    // Centro oscuro y punto interior
+    canvas.drawCircle(
+      Offset(x, -0.55 * u),
+      0.20 * u,
+      Paint()..color = const Color(0xFF111622),
     );
     canvas.drawCircle(
       Offset(x, -0.55 * u),
-      0.54 * u,
-      Paint()..color = tinta.withOpacity(0.88),
-    );
-    canvas.drawCircle(
-      Offset(x, -0.55 * u),
-      0.32 * u,
-      Paint()..color = relleno,
-    );
-    canvas.drawCircle(
-      Offset(x, -0.55 * u),
-      0.13 * u,
-      Paint()..color = tinta.withOpacity(0.65),
+      0.08 * u,
+      Paint()..color = const Color(0xFFE5E9F0),
     );
   }
 
   void _dibujarLateral(Canvas canvas, double u, double t) {
+    // Silueta blanca con capuchina delantera marcada (derecha = morro)
     final cuerpo = Path()
-      ..moveTo(-4.3 * u, -0.95 * u)
-      ..lineTo(-4.3 * u, -3.85 * u)
-      ..lineTo(2.4 * u, -3.85 * u)
-      ..quadraticBezierTo(3.35 * u, -3.85 * u, 3.45 * u, -3.0 * u)
-      ..lineTo(3.95 * u, -2.05 * u)
-      ..lineTo(3.95 * u, -0.95 * u)
-      ..close();
-    canvas.drawPath(cuerpo, Paint()..color = relleno);
-    canvas.drawPath(cuerpo, _contorno);
-
-    canvas.drawLine(
-      Offset(-4.1 * u, -1.35 * u),
-      Offset(3.75 * u, -1.35 * u),
-      Paint()
-        ..color = color.withOpacity(0.75)
-        ..strokeWidth = 1.6,
-    );
-
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-          -1.45 * u, -4.08 * u, -0.65 * u, -3.85 * u, Radius.circular(0.05 * u)),
-      Paint()..color = tinta.withOpacity(0.35),
-    );
-
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-          0.35 * u, -3.45 * u, 1.45 * u, -1.05 * u, Radius.circular(0.12 * u)),
-      _fino,
-    );
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-          0.55 * u, -3.2 * u, 1.25 * u, -2.25 * u, Radius.circular(0.1 * u)),
-      _cristal,
-    );
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-          0.55 * u, -3.2 * u, 1.25 * u, -2.25 * u, Radius.circular(0.1 * u)),
-      _fino,
-    );
-
-    final ventana = RRect.fromLTRBR(
-        -3.55 * u, -3.25 * u, -1.85 * u, -2.15 * u, Radius.circular(0.16 * u));
-    canvas.drawRRect(ventana, _cristal);
-    canvas.drawRRect(ventana, _fino);
-
-    final cabina = Path()
-      ..moveTo(2.05 * u, -3.0 * u)
-      ..lineTo(3.05 * u, -3.0 * u)
+      ..moveTo(-4.25 * u, -0.85 * u)
+      ..lineTo(-4.25 * u, -3.75 * u)
+      ..lineTo(2.15 * u, -3.75 * u)
+      ..quadraticBezierTo(3.1 * u, -3.75 * u, 3.15 * u, -2.85 * u)
+      ..lineTo(1.75 * u, -2.85 * u)
+      ..lineTo(1.75 * u, -2.15 * u)
       ..lineTo(3.55 * u, -2.15 * u)
-      ..lineTo(2.05 * u, -2.15 * u)
-      ..close();
-    canvas.drawPath(cabina, _cristal);
-    canvas.drawPath(cabina, _fino);
-
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-          2.65 * u, -2.75 * u, 3.05 * u, -2.35 * u, Radius.circular(0.08 * u)),
-      Paint()..color = tinta.withOpacity(0.7),
-    );
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-          3.65 * u, -1.8 * u, 3.92 * u, -1.45 * u, Radius.circular(0.06 * u)),
-      Paint()..color = Colors.amber.shade400,
-    );
-
-    _rueda(canvas, -2.6 * u, u);
-    _rueda(canvas, 2.6 * u, u);
-
-    _panelSolar(
-      canvas,
-      Rect.fromLTRB(-3.75 * u, -4.22 * u, 0.25 * u, -3.92 * u),
-      u,
-      t,
-    );
-  }
-
-  void _dibujarTrasera(Canvas canvas, double u, double t) {
-    final cuerpo = RRect.fromLTRBR(
-        -2.25 * u, -4.0 * u, 2.25 * u, -0.95 * u, Radius.circular(0.45 * u));
-    canvas.drawRRect(cuerpo, Paint()..color = relleno);
-    canvas.drawRRect(cuerpo, _contorno);
-
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-          -0.55 * u, -4.12 * u, 0.55 * u, -3.98 * u, Radius.circular(0.04 * u)),
-      Paint()..color = Colors.red.shade300,
-    );
-
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-          -2.55 * u, -3.15 * u, -2.25 * u, -2.55 * u, Radius.circular(0.08 * u)),
-      Paint()..color = tinta.withOpacity(0.72),
-    );
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-          2.25 * u, -3.15 * u, 2.55 * u, -2.55 * u, Radius.circular(0.08 * u)),
-      Paint()..color = tinta.withOpacity(0.72),
-    );
-
-    final ventana = RRect.fromLTRBR(
-        -1.15 * u, -3.55 * u, 1.15 * u, -2.5 * u, Radius.circular(0.2 * u));
-    canvas.drawRRect(ventana, _cristal);
-    canvas.drawRRect(ventana, _fino);
-
-    canvas.drawLine(
-      Offset(-2.05 * u, -2.35 * u),
-      Offset(2.05 * u, -2.35 * u),
-      Paint()
-        ..color = color.withOpacity(0.75)
-        ..strokeWidth = 1.5,
-    );
-
-    final luz = Paint()..color = Colors.red.shade400;
-    canvas.drawRRect(
-        RRect.fromLTRBR(-2.05 * u, -2.25 * u, -1.68 * u, -1.25 * u,
-            Radius.circular(0.1 * u)),
-        luz);
-    canvas.drawRRect(
-        RRect.fromLTRBR(
-            1.68 * u, -2.25 * u, 2.05 * u, -1.25 * u, Radius.circular(0.1 * u)),
-        luz);
-
-    canvas.drawRRect(
-        RRect.fromLTRBR(
-            -0.65 * u, -1.75 * u, 0.65 * u, -1.25 * u, Radius.circular(0.08 * u)),
-        Paint()..color = tinta.withOpacity(0.22));
-    canvas.drawRRect(
-        RRect.fromLTRBR(
-            -2.05 * u, -1.05 * u, 2.05 * u, -0.78 * u, Radius.circular(0.1 * u)),
-        Paint()..color = tinta.withOpacity(0.55));
-
-    final rueda = Paint()..color = tinta.withOpacity(0.88);
-    canvas.drawRRect(
-        RRect.fromLTRBR(
-            -2.02 * u, -1.15 * u, -1.48 * u, 0, Radius.circular(0.12 * u)),
-        rueda);
-    canvas.drawRRect(
-        RRect.fromLTRBR(
-            1.48 * u, -1.15 * u, 2.02 * u, 0, Radius.circular(0.12 * u)),
-        rueda);
-
-    _panelSolar(
-      canvas,
-      Rect.fromLTRB(-1.65 * u, -4.32 * u, 1.65 * u, -4.02 * u),
-      u,
-      t,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _VehiculoPainter old) =>
-      old.angulo != angulo ||
-      old.objetivo != objetivo ||
-      old.color != color ||
-      old.lateral != lateral;
-}
+      ..lineTo(3.95 * u, -1.45 * u)
+      ..lineTo(3.95 * u, -0.85 * u
