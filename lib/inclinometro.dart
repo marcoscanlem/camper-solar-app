@@ -131,7 +131,6 @@ class _InclinometroPageState extends State<InclinometroPage>
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Tarjeta principal con burbuja de nivel y lectura rápida
           Container(
             padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14),
             decoration: BoxDecoration(
@@ -170,8 +169,6 @@ class _InclinometroPageState extends State<InclinometroPage>
             ),
           ),
           const SizedBox(height: 16),
-
-          // Tarjetas Frontal y Lateral con silueta camper animada
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -210,8 +207,6 @@ class _InclinometroPageState extends State<InclinometroPage>
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
-
-          // Recomendación de calzos
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             padding: const EdgeInsets.all(14),
@@ -239,8 +234,6 @@ class _InclinometroPageState extends State<InclinometroPage>
             ),
           ),
           const SizedBox(height: 16),
-
-          // Calibración
           Row(
             children: [
               Expanded(
@@ -262,10 +255,7 @@ class _InclinometroPageState extends State<InclinometroPage>
             'Calibra con el móvil apoyado en una superficie plana conocida.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
-
           const Divider(height: 32),
-
-          // Medidas de la autocaravana
           Text('Medidas de tu autocaravana',
               style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 4),
@@ -453,8 +443,6 @@ class _Deslizador extends StatelessWidget {
   }
 }
 
-/// Nivel de burbuja: la burbuja pulsa si está desnivelado y emite ondas
-/// verdes cuando está nivelado.
 class _NivelPainter extends CustomPainter {
   _NivelPainter({
     required this.anim,
@@ -589,9 +577,6 @@ class _NivelPainter extends CustomPainter {
       old.nivelado != nivelado;
 }
 
-/// Autocaravana capuchina detallada que se inclina con el móvil:
-/// vista lateral (frontal = morro arriba/abajo) o vista trasera
-/// (lateral = un lado más bajo que el otro).
 class _VehiculoPainter extends CustomPainter {
   _VehiculoPainter({
     required this.anim,
@@ -625,7 +610,6 @@ class _VehiculoPainter extends CustomPainter {
     final cx = size.width / 2 + (lateral ? 0 : 0.2 * u);
     final t = anim.value;
 
-    // Línea de referencia horizontal punteada
     final ref = Paint()
       ..color = tinta.withOpacity(0.32)
       ..strokeWidth = 1;
@@ -638,7 +622,6 @@ class _VehiculoPainter extends CustomPainter {
     final grados = (angulo * _exag).clamp(-15.0, 15.0).toDouble();
     canvas.rotate(grados * math.pi / 180 * (lateral ? 1 : -1));
 
-    // Franja del terreno inclinado
     final w = size.width * 1.5;
     canvas.drawRect(
       Rect.fromLTRB(-w, 0, w, 0.35 * u),
@@ -658,14 +641,12 @@ class _VehiculoPainter extends CustomPainter {
       _dibujarLateral(canvas, u, t);
     }
 
-    // Calzo + flecha animada bajo la rueda que hay que calzar
     if (objetivo.abs() > _tol) {
       final x = lateral
           ? (objetivo > 0 ? 1.75 : -1.75) * u
           : (objetivo > 0 ? -2.6 : 2.6) * u;
       final b = (0.5 + 0.5 * math.sin(4 * math.pi * t)) * 0.18 * u;
 
-      // Pequeña cuña bajo la rueda
       final cuna = Path()
         ..moveTo(x - 0.55 * u, 0)
         ..lineTo(x + 0.55 * u, 0)
@@ -673,7 +654,6 @@ class _VehiculoPainter extends CustomPainter {
         ..close();
       canvas.drawPath(cuna, Paint()..color = Colors.amber.shade700);
 
-      // Flecha indicadora
       final flecha = Path()
         ..moveTo(x, 0.45 * u - b)
         ..lineTo(x + 0.42 * u, 0.98 * u - b)
@@ -738,7 +718,6 @@ class _VehiculoPainter extends CustomPainter {
   }
 
   void _rueda(Canvas canvas, double x, double u) {
-    // Paso de rueda
     canvas.drawArc(
       Rect.fromCircle(center: Offset(x, -0.55 * u), radius: 0.68 * u),
       math.pi,
@@ -746,7 +725,6 @@ class _VehiculoPainter extends CustomPainter {
       false,
       _contorno,
     );
-    // Neumático + llanta + tapacubo
     canvas.drawCircle(
       Offset(x, -0.55 * u),
       0.54 * u,
@@ -765,7 +743,6 @@ class _VehiculoPainter extends CustomPainter {
   }
 
   void _dibujarLateral(Canvas canvas, double u, double t) {
-    // Silueta con capuchina delantera (derecha = morro, izquierda = trasera)
     final cuerpo = Path()
       ..moveTo(-4.3 * u, -0.95 * u)
       ..lineTo(-4.3 * u, -3.85 * u)
@@ -777,7 +754,6 @@ class _VehiculoPainter extends CustomPainter {
     canvas.drawPath(cuerpo, Paint()..color = relleno);
     canvas.drawPath(cuerpo, _contorno);
 
-    // Franja decorativa lateral
     canvas.drawLine(
       Offset(-4.1 * u, -1.35 * u),
       Offset(3.75 * u, -1.35 * u),
@@ -786,14 +762,12 @@ class _VehiculoPainter extends CustomPainter {
         ..strokeWidth = 1.6,
     );
 
-    // Claraboya en el techo
     canvas.drawRRect(
       RRect.fromLTRBR(
           -1.45 * u, -4.08 * u, -0.65 * u, -3.85 * u, Radius.circular(0.05 * u)),
       Paint()..color = tinta.withOpacity(0.35),
     );
 
-    // Puerta de célula con ventanilla
     canvas.drawRRect(
       RRect.fromLTRBR(
           0.35 * u, -3.45 * u, 1.45 * u, -1.05 * u, Radius.circular(0.12 * u)),
@@ -810,13 +784,11 @@ class _VehiculoPainter extends CustomPainter {
       _fino,
     );
 
-    // Ventana trasera vivienda
     final ventana = RRect.fromLTRBR(
         -3.55 * u, -3.25 * u, -1.85 * u, -2.15 * u, Radius.circular(0.16 * u));
     canvas.drawRRect(ventana, _cristal);
     canvas.drawRRect(ventana, _fino);
 
-    // Parabrisas / ventanilla de cabina
     final cabina = Path()
       ..moveTo(2.05 * u, -3.0 * u)
       ..lineTo(3.05 * u, -3.0 * u)
@@ -826,7 +798,6 @@ class _VehiculoPainter extends CustomPainter {
     canvas.drawPath(cabina, _cristal);
     canvas.drawPath(cabina, _fino);
 
-    // Retrovisor y faro delantero
     canvas.drawRRect(
       RRect.fromLTRBR(
           2.65 * u, -2.75 * u, 3.05 * u, -2.35 * u, Radius.circular(0.08 * u)),
@@ -855,14 +826,12 @@ class _VehiculoPainter extends CustomPainter {
     canvas.drawRRect(cuerpo, Paint()..color = relleno);
     canvas.drawRRect(cuerpo, _contorno);
 
-    // Luz superior de posición
     canvas.drawRRect(
       RRect.fromLTRBR(
           -0.55 * u, -4.12 * u, 0.55 * u, -3.98 * u, Radius.circular(0.04 * u)),
       Paint()..color = Colors.red.shade300,
     );
 
-    // Retrovisores laterales
     canvas.drawRRect(
       RRect.fromLTRBR(
           -2.55 * u, -3.15 * u, -2.25 * u, -2.55 * u, Radius.circular(0.08 * u)),
@@ -874,13 +843,11 @@ class _VehiculoPainter extends CustomPainter {
       Paint()..color = tinta.withOpacity(0.72),
     );
 
-    // Ventana trasera
     final ventana = RRect.fromLTRBR(
         -1.15 * u, -3.55 * u, 1.15 * u, -2.5 * u, Radius.circular(0.2 * u));
     canvas.drawRRect(ventana, _cristal);
     canvas.drawRRect(ventana, _fino);
 
-    // Línea de acento
     canvas.drawLine(
       Offset(-2.05 * u, -2.35 * u),
       Offset(2.05 * u, -2.35 * u),
@@ -889,7 +856,6 @@ class _VehiculoPainter extends CustomPainter {
         ..strokeWidth = 1.5,
     );
 
-    // Pilotos traseros
     final luz = Paint()..color = Colors.red.shade400;
     canvas.drawRRect(
         RRect.fromLTRBR(-2.05 * u, -2.25 * u, -1.68 * u, -1.25 * u,
@@ -900,7 +866,6 @@ class _VehiculoPainter extends CustomPainter {
             1.68 * u, -2.25 * u, 2.05 * u, -1.25 * u, Radius.circular(0.1 * u)),
         luz);
 
-    // Portamatrículas y paragolpes inferior
     canvas.drawRRect(
         RRect.fromLTRBR(
             -0.65 * u, -1.75 * u, 0.65 * u, -1.25 * u, Radius.circular(0.08 * u)),
@@ -910,7 +875,6 @@ class _VehiculoPainter extends CustomPainter {
             -2.05 * u, -1.05 * u, 2.05 * u, -0.78 * u, Radius.circular(0.1 * u)),
         Paint()..color = tinta.withOpacity(0.55));
 
-    // Ruedas traseras
     final rueda = Paint()..color = tinta.withOpacity(0.88);
     canvas.drawRRect(
         RRect.fromLTRBR(
