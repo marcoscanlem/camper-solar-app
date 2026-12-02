@@ -66,6 +66,7 @@ class _InclinometroPageState extends State<InclinometroPage>
 
   double get _rollC => _roll - _rollOff;
   double get _pitchC => _pitch - _pitchOff;
+  bool get _estaCalibrado => _rollOff != 0 || _pitchOff != 0;
 
   double _cuna(double grados, double distanciaCm) =>
       math.tan(grados.abs() * math.pi / 180) * distanciaCm;
@@ -80,7 +81,7 @@ class _InclinometroPageState extends State<InclinometroPage>
   String _consejo() {
     final lateral = _rollC.abs() > _tol;
     final frontal = _pitchC.abs() > _tol;
-    if (!lateral && !frontal) return 'Autocaravana nivelada';
+    if (!lateral && !frontal) return 'Autocaravana nivelada. Lista para aparcar.';
     final partes = <String>[];
     if (lateral) {
       final lado = _rollC > 0 ? 'derechas' : 'izquierdas';
@@ -113,36 +114,70 @@ class _InclinometroPageState extends State<InclinometroPage>
     final colorEstado = _colorPara(peor);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Inclinómetro')),
+      appBar: AppBar(
+        title: const Text('Inclinómetro'),
+        actions: [
+          if (_estaCalibrado)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Chip(
+                visualDensity: VisualDensity.compact,
+                avatar: Icon(Icons.tune, size: 16, color: cs.primary),
+                label: const Text('Calibrado'),
+              ),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Center(child: _EstadoChip(nivelado: nivelado, color: colorEstado)),
-          const SizedBox(height: 12),
-          Center(
-            child: SizedBox(
-              width: 280,
-              height: 280,
-              child: CustomPaint(
-                painter: _NivelPainter(
-                  anim: _anim,
-                  roll: _rollC,
-                  pitch: _pitchC,
-                  color: colorEstado,
-                  lineColor: cs.onSurface.withOpacity(0.45),
-                  textColor: cs.onSurface.withOpacity(0.6),
-                  nivelado: nivelado,
+          // Tarjeta principal con burbuja de nivel y lectura rápida
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: cs.outlineVariant.withOpacity(0.5)),
+            ),
+            child: Column(
+              children: [
+                _EstadoChip(nivelado: nivelado, color: colorEstado),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: 260,
+                  height: 260,
+                  child: CustomPaint(
+                    painter: _NivelPainter(
+                      anim: _anim,
+                      roll: _rollC,
+                      pitch: _pitchC,
+                      color: colorEstado,
+                      lineColor: cs.onSurface.withOpacity(0.45),
+                      textColor: cs.onSurface.withOpacity(0.65),
+                      nivelado: nivelado,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 10),
+                Text(
+                  'Desnivel máximo: ${peor.toStringAsFixed(1)}°',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colorEstado,
+                      ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
+
+          // Tarjetas Frontal y Lateral con silueta camper animada
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: _TarjetaVehiculo(
-                  titulo: 'Frontal',
+                  titulo: 'Frontal (Pitch)',
                   grados: _pitchC,
                   detalle: _pitchC.abs() <= _tol
                       ? 'Recto'
@@ -155,7 +190,7 @@ class _InclinometroPageState extends State<InclinometroPage>
               const SizedBox(width: 12),
               Expanded(
                 child: _TarjetaVehiculo(
-                  titulo: 'Lateral',
+                  titulo: 'Lateral (Roll)',
                   grados: _rollC,
                   detalle: _rollC.abs() <= _tol
                       ? 'Recto'
@@ -169,32 +204,43 @@ class _InclinometroPageState extends State<InclinometroPage>
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
-            'El dibujo exagera la inclinación para que se vea mejor.',
+            'El dibujo exagera la inclinación para facilitar la lectura visual.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
+
+          // Recomendación de calzos
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: (nivelado ? Colors.green : cs.primary).withOpacity(0.12),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: (nivelado ? Colors.green : cs.primary).withOpacity(0.35),
+              ),
             ),
             child: Row(
               children: [
-                Icon(nivelado ? Icons.check_circle : Icons.build_circle_outlined,
-                    color: nivelado ? Colors.green.shade600 : cs.primary),
+                Icon(
+                  nivelado ? Icons.check_circle : Icons.build_circle_outlined,
+                  color: nivelado ? Colors.green.shade600 : cs.primary,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(_consejo(),
-                      style: Theme.of(context).textTheme.titleSmall),
+                  child: Text(
+                    _consejo(),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
+
+          // Calibración
           Row(
             children: [
               Expanded(
@@ -213,12 +259,16 @@ class _InclinometroPageState extends State<InclinometroPage>
           ),
           const SizedBox(height: 6),
           Text(
-            'Calibra con el móvil en un suelo que sepas que está plano.',
+            'Calibra con el móvil apoyado en una superficie plana conocida.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
+
           const Divider(height: 32),
+
+          // Medidas de la autocaravana
           Text('Medidas de tu autocaravana',
               style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 4),
           _Deslizador(
             etiqueta: 'Ancho de vía',
             valor: _via,
@@ -253,6 +303,7 @@ class _EstadoChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withOpacity(0.14),
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: color.withOpacity(0.35)),
       ),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 250),
@@ -308,28 +359,38 @@ class _TarjetaVehiculo extends StatelessWidget {
       duration: const Duration(milliseconds: 300),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
         border: Border.all(color: color, width: 2),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(titulo, style: Theme.of(context).textTheme.labelLarge),
           const SizedBox(height: 4),
-          Text(
-            '${grados.abs().toStringAsFixed(1)}°',
-            style: Theme.of(context)
-                .textTheme
-                .headlineMedium
-                ?.copyWith(color: color, fontWeight: FontWeight.w700),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '${grados.abs().toStringAsFixed(1)}°',
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineMedium
+                    ?.copyWith(color: color, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${pct.toStringAsFixed(1)}%',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
           ),
-          Text('${pct.toStringAsFixed(1)} %',
-              style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 2),
           Text(detalle, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 8),
           SizedBox(
-            height: 130,
+            height: 138,
             width: double.infinity,
             child: TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0, end: grados),
@@ -343,7 +404,7 @@ class _TarjetaVehiculo extends StatelessWidget {
                   lateral: lateral,
                   color: color,
                   tinta: cs.onSurface,
-                  relleno: cs.onSurface.withOpacity(0.08),
+                  relleno: cs.surface,
                 ),
               ),
             ),
@@ -374,7 +435,7 @@ class _Deslizador extends StatelessWidget {
     return Row(
       children: [
         SizedBox(
-          width: 130,
+          width: 135,
           child: Text('$etiqueta\n${valor.round()} cm',
               style: Theme.of(context).textTheme.bodySmall),
         ),
@@ -417,7 +478,10 @@ class _NivelPainter extends CustomPainter {
 
   void _texto(Canvas canvas, String s, Offset o) {
     final tp = TextPainter(
-      text: TextSpan(text: s, style: TextStyle(color: textColor, fontSize: 11)),
+      text: TextSpan(
+        text: s,
+        style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.w500),
+      ),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, o - Offset(tp.width / 2, tp.height / 2));
@@ -430,6 +494,12 @@ class _NivelPainter extends CustomPainter {
     final br = r * 0.14;
     final lim = r - br;
     final t = anim.value;
+
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()..color = lineColor.withOpacity(0.06),
+    );
 
     final borde = Paint()
       ..color = lineColor
@@ -500,12 +570,12 @@ class _NivelPainter extends CustomPainter {
       );
     }
 
-    canvas.drawCircle(pos, br, Paint()..color = color.withOpacity(0.9));
+    canvas.drawCircle(pos, br, Paint()..color = color.withOpacity(0.92));
     canvas.drawCircle(
       pos,
       br,
       Paint()
-        ..color = Colors.white.withOpacity(0.5)
+        ..color = Colors.white.withOpacity(0.6)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5,
     );
@@ -519,10 +589,9 @@ class _NivelPainter extends CustomPainter {
       old.nivelado != nivelado;
 }
 
-/// Autocaravana que se inclina con el móvil: vista lateral (frontal = morro
-/// arriba/abajo) o vista trasera (lateral = un lado más bajo que el otro).
-/// Lleva capuchina y panel solar en el techo con un destello que lo recorre.
-/// Una flecha ámbar rebota bajo las ruedas que hay que calzar.
+/// Autocaravana capuchina detallada que se inclina con el móvil:
+/// vista lateral (frontal = morro arriba/abajo) o vista trasera
+/// (lateral = un lado más bajo que el otro).
 class _VehiculoPainter extends CustomPainter {
   _VehiculoPainter({
     required this.anim,
@@ -548,16 +617,17 @@ class _VehiculoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
-    final suelo = size.height * 0.70;
+    final suelo = size.height * 0.72;
     final u = math.min(
-      size.width / (lateral ? 6.5 : 10),
-      suelo / 4.9,
+      size.width / (lateral ? 6.6 : 10.4),
+      suelo / 5.1,
     );
     final cx = size.width / 2 + (lateral ? 0 : 0.2 * u);
     final t = anim.value;
 
+    // Línea de referencia horizontal punteada
     final ref = Paint()
-      ..color = tinta.withOpacity(0.35)
+      ..color = tinta.withOpacity(0.32)
       ..strokeWidth = 1;
     for (double x = 0; x < size.width; x += 10) {
       canvas.drawLine(Offset(x, suelo), Offset(x + 5, suelo), ref);
@@ -568,9 +638,10 @@ class _VehiculoPainter extends CustomPainter {
     final grados = (angulo * _exag).clamp(-15.0, 15.0).toDouble();
     canvas.rotate(grados * math.pi / 180 * (lateral ? 1 : -1));
 
+    // Franja del terreno inclinado
     final w = size.width * 1.5;
     canvas.drawRect(
-      Rect.fromLTRB(-w, 0, w, 0.3 * u),
+      Rect.fromLTRB(-w, 0, w, 0.35 * u),
       Paint()..color = color.withOpacity(0.18),
     );
     canvas.drawLine(
@@ -587,19 +658,30 @@ class _VehiculoPainter extends CustomPainter {
       _dibujarLateral(canvas, u, t);
     }
 
+    // Calzo + flecha animada bajo la rueda que hay que calzar
     if (objetivo.abs() > _tol) {
       final x = lateral
           ? (objetivo > 0 ? 1.75 : -1.75) * u
           : (objetivo > 0 ? -2.6 : 2.6) * u;
-      final b = (0.5 + 0.5 * math.sin(4 * math.pi * t)) * 0.2 * u;
+      final b = (0.5 + 0.5 * math.sin(4 * math.pi * t)) * 0.18 * u;
+
+      // Pequeña cuña bajo la rueda
+      final cuna = Path()
+        ..moveTo(x - 0.55 * u, 0)
+        ..lineTo(x + 0.55 * u, 0)
+        ..lineTo(x + 0.55 * u, -0.22 * u)
+        ..close();
+      canvas.drawPath(cuna, Paint()..color = Colors.amber.shade700);
+
+      // Flecha indicadora
       final flecha = Path()
-        ..moveTo(x, 0.5 * u - b)
-        ..lineTo(x + 0.45 * u, 1.05 * u - b)
-        ..lineTo(x + 0.17 * u, 1.05 * u - b)
-        ..lineTo(x + 0.17 * u, 1.6 * u - b)
-        ..lineTo(x - 0.17 * u, 1.6 * u - b)
-        ..lineTo(x - 0.17 * u, 1.05 * u - b)
-        ..lineTo(x - 0.45 * u, 1.05 * u - b)
+        ..moveTo(x, 0.45 * u - b)
+        ..lineTo(x + 0.42 * u, 0.98 * u - b)
+        ..lineTo(x + 0.16 * u, 0.98 * u - b)
+        ..lineTo(x + 0.16 * u, 1.5 * u - b)
+        ..lineTo(x - 0.16 * u, 1.5 * u - b)
+        ..lineTo(x - 0.16 * u, 0.98 * u - b)
+        ..lineTo(x - 0.42 * u, 0.98 * u - b)
         ..close();
       canvas.drawPath(flecha, Paint()..color = Colors.amber.shade700);
     }
@@ -608,13 +690,13 @@ class _VehiculoPainter extends CustomPainter {
   }
 
   Paint get _contorno => Paint()
-    ..color = tinta.withOpacity(0.8)
+    ..color = tinta.withOpacity(0.85)
     ..style = PaintingStyle.stroke
     ..strokeWidth = 2
     ..strokeJoin = StrokeJoin.round;
 
   Paint get _fino => Paint()
-    ..color = tinta.withOpacity(0.6)
+    ..color = tinta.withOpacity(0.62)
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.2;
 
@@ -632,7 +714,7 @@ class _VehiculoPainter extends CustomPainter {
         ..strokeWidth = 1,
     );
     final celdas = Paint()
-      ..color = const Color(0xFF6C9BEA).withOpacity(0.5)
+      ..color = const Color(0xFF6C9BEA).withOpacity(0.55)
       ..strokeWidth = 0.8;
     for (var i = 1; i < 6; i++) {
       final x = rect.left + i * rect.width / 6;
@@ -656,49 +738,112 @@ class _VehiculoPainter extends CustomPainter {
   }
 
   void _rueda(Canvas canvas, double x, double u) {
+    // Paso de rueda
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset(x, -0.55 * u), radius: 0.68 * u),
+      math.pi,
+      math.pi,
+      false,
+      _contorno,
+    );
+    // Neumático + llanta + tapacubo
     canvas.drawCircle(
       Offset(x, -0.55 * u),
-      0.55 * u,
-      Paint()..color = tinta.withOpacity(0.85),
+      0.54 * u,
+      Paint()..color = tinta.withOpacity(0.88),
     );
-    canvas.drawCircle(Offset(x, -0.55 * u), 0.22 * u, Paint()..color = relleno);
+    canvas.drawCircle(
+      Offset(x, -0.55 * u),
+      0.32 * u,
+      Paint()..color = relleno,
+    );
+    canvas.drawCircle(
+      Offset(x, -0.55 * u),
+      0.13 * u,
+      Paint()..color = tinta.withOpacity(0.65),
+    );
   }
 
   void _dibujarLateral(Canvas canvas, double u, double t) {
+    // Silueta con capuchina delantera (derecha = morro, izquierda = trasera)
     final cuerpo = Path()
-      ..moveTo(-4.3 * u, -0.9 * u)
-      ..lineTo(-4.3 * u, -3.9 * u)
-      ..lineTo(3.1 * u, -3.9 * u)
-      ..lineTo(3.1 * u, -3.1 * u)
-      ..lineTo(3.9 * u, -1.9 * u)
-      ..lineTo(3.9 * u, -0.9 * u)
+      ..moveTo(-4.3 * u, -0.95 * u)
+      ..lineTo(-4.3 * u, -3.85 * u)
+      ..lineTo(2.4 * u, -3.85 * u)
+      ..quadraticCurveTo(3.35 * u, -3.85 * u, 3.45 * u, -3.0 * u)
+      ..lineTo(3.95 * u, -2.05 * u)
+      ..lineTo(3.95 * u, -0.95 * u)
       ..close();
     canvas.drawPath(cuerpo, Paint()..color = relleno);
     canvas.drawPath(cuerpo, _contorno);
 
-    canvas.drawLine(Offset(1.6 * u, -3.1 * u), Offset(3.1 * u, -3.1 * u), _fino);
-    canvas.drawLine(Offset(1.6 * u, -3.1 * u), Offset(1.6 * u, -0.9 * u), _fino);
+    // Franja decorativa lateral
+    canvas.drawLine(
+      Offset(-4.1 * u, -1.35 * u),
+      Offset(3.75 * u, -1.35 * u),
+      Paint()
+        ..color = color.withOpacity(0.75)
+        ..strokeWidth = 1.6,
+    );
 
+    // Claraboya en el techo
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+          -1.45 * u, -4.08 * u, -0.65 * u, -3.85 * u, Radius.circular(0.05 * u)),
+      Paint()..color = tinta.withOpacity(0.35),
+    );
+
+    // Puerta de célula con ventanilla
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+          0.35 * u, -3.45 * u, 1.45 * u, -1.05 * u, Radius.circular(0.12 * u)),
+      _fino,
+    );
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+          0.55 * u, -3.2 * u, 1.25 * u, -2.25 * u, Radius.circular(0.1 * u)),
+      _cristal,
+    );
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+          0.55 * u, -3.2 * u, 1.25 * u, -2.25 * u, Radius.circular(0.1 * u)),
+      _fino,
+    );
+
+    // Ventana trasera vivienda
     final ventana = RRect.fromLTRBR(
-        -2.9 * u, -3.2 * u, -0.9 * u, -2.1 * u, Radius.circular(0.15 * u));
+        -3.55 * u, -3.25 * u, -1.85 * u, -2.15 * u, Radius.circular(0.16 * u));
     canvas.drawRRect(ventana, _cristal);
     canvas.drawRRect(ventana, _fino);
 
+    // Parabrisas / ventanilla de cabina
     final cabina = Path()
-      ..moveTo(1.9 * u, -2.9 * u)
-      ..lineTo(3.0 * u, -2.9 * u)
-      ..lineTo(3.55 * u, -2.1 * u)
-      ..lineTo(1.9 * u, -2.1 * u)
+      ..moveTo(2.05 * u, -3.0 * u)
+      ..lineTo(3.05 * u, -3.0 * u)
+      ..lineTo(3.55 * u, -2.15 * u)
+      ..lineTo(2.05 * u, -2.15 * u)
       ..close();
     canvas.drawPath(cabina, _cristal);
     canvas.drawPath(cabina, _fino);
+
+    // Retrovisor y faro delantero
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+          2.65 * u, -2.75 * u, 3.05 * u, -2.35 * u, Radius.circular(0.08 * u)),
+      Paint()..color = tinta.withOpacity(0.7),
+    );
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+          3.65 * u, -1.8 * u, 3.92 * u, -1.45 * u, Radius.circular(0.06 * u)),
+      Paint()..color = Colors.amber.shade400,
+    );
 
     _rueda(canvas, -2.6 * u, u);
     _rueda(canvas, 2.6 * u, u);
 
     _panelSolar(
       canvas,
-      Rect.fromLTRB(-3.8 * u, -4.25 * u, 0.8 * u, -3.95 * u),
+      Rect.fromLTRB(-3.75 * u, -4.22 * u, 0.25 * u, -3.92 * u),
       u,
       t,
     );
@@ -706,47 +851,79 @@ class _VehiculoPainter extends CustomPainter {
 
   void _dibujarTrasera(Canvas canvas, double u, double t) {
     final cuerpo = RRect.fromLTRBR(
-        -2.2 * u, -4.0 * u, 2.2 * u, -0.9 * u, Radius.circular(0.45 * u));
+        -2.25 * u, -4.0 * u, 2.25 * u, -0.95 * u, Radius.circular(0.45 * u));
     canvas.drawRRect(cuerpo, Paint()..color = relleno);
     canvas.drawRRect(cuerpo, _contorno);
 
+    // Luz superior de posición
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+          -0.55 * u, -4.12 * u, 0.55 * u, -3.98 * u, Radius.circular(0.04 * u)),
+      Paint()..color = Colors.red.shade300,
+    );
+
+    // Retrovisores laterales
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+          -2.55 * u, -3.15 * u, -2.25 * u, -2.55 * u, Radius.circular(0.08 * u)),
+      Paint()..color = tinta.withOpacity(0.72),
+    );
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+          2.25 * u, -3.15 * u, 2.55 * u, -2.55 * u, Radius.circular(0.08 * u)),
+      Paint()..color = tinta.withOpacity(0.72),
+    );
+
+    // Ventana trasera
     final ventana = RRect.fromLTRBR(
-        -1.1 * u, -3.5 * u, 1.1 * u, -2.5 * u, Radius.circular(0.2 * u));
+        -1.15 * u, -3.55 * u, 1.15 * u, -2.5 * u, Radius.circular(0.2 * u));
     canvas.drawRRect(ventana, _cristal);
     canvas.drawRRect(ventana, _fino);
 
+    // Línea de acento
+    canvas.drawLine(
+      Offset(-2.05 * u, -2.35 * u),
+      Offset(2.05 * u, -2.35 * u),
+      Paint()
+        ..color = color.withOpacity(0.75)
+        ..strokeWidth = 1.5,
+    );
+
+    // Pilotos traseros
     final luz = Paint()..color = Colors.red.shade400;
     canvas.drawRRect(
-        RRect.fromLTRBR(-2.05 * u, -2.3 * u, -1.7 * u, -1.3 * u,
+        RRect.fromLTRBR(-2.05 * u, -2.25 * u, -1.68 * u, -1.25 * u,
             Radius.circular(0.1 * u)),
         luz);
     canvas.drawRRect(
         RRect.fromLTRBR(
-            1.7 * u, -2.3 * u, 2.05 * u, -1.3 * u, Radius.circular(0.1 * u)),
+            1.68 * u, -2.25 * u, 2.05 * u, -1.25 * u, Radius.circular(0.1 * u)),
         luz);
 
+    // Portamatrículas y paragolpes inferior
     canvas.drawRRect(
         RRect.fromLTRBR(
-            -0.6 * u, -1.7 * u, 0.6 * u, -1.2 * u, Radius.circular(0.08 * u)),
-        Paint()..color = tinta.withOpacity(0.25));
+            -0.65 * u, -1.75 * u, 0.65 * u, -1.25 * u, Radius.circular(0.08 * u)),
+        Paint()..color = tinta.withOpacity(0.22));
     canvas.drawRRect(
         RRect.fromLTRBR(
-            -2.0 * u, -1.0 * u, 2.0 * u, -0.75 * u, Radius.circular(0.1 * u)),
-        Paint()..color = tinta.withOpacity(0.5));
+            -2.05 * u, -1.05 * u, 2.05 * u, -0.78 * u, Radius.circular(0.1 * u)),
+        Paint()..color = tinta.withOpacity(0.55));
 
-    final rueda = Paint()..color = tinta.withOpacity(0.85);
+    // Ruedas traseras
+    final rueda = Paint()..color = tinta.withOpacity(0.88);
     canvas.drawRRect(
         RRect.fromLTRBR(
-            -2.0 * u, -1.2 * u, -1.45 * u, 0, Radius.circular(0.12 * u)),
+            -2.02 * u, -1.15 * u, -1.48 * u, 0, Radius.circular(0.12 * u)),
         rueda);
     canvas.drawRRect(
         RRect.fromLTRBR(
-            1.45 * u, -1.2 * u, 2.0 * u, 0, Radius.circular(0.12 * u)),
+            1.48 * u, -1.15 * u, 2.02 * u, 0, Radius.circular(0.12 * u)),
         rueda);
 
     _panelSolar(
       canvas,
-      Rect.fromLTRB(-1.7 * u, -4.3 * u, 1.7 * u, -4.0 * u),
+      Rect.fromLTRB(-1.65 * u, -4.32 * u, 1.65 * u, -4.02 * u),
       u,
       t,
     );
