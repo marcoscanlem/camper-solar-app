@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'inclinometro.dart';
 
 void main() => runApp(const CamperSolarApp());
 
@@ -243,6 +244,16 @@ class _CamperHomePageState extends State<CamperHomePage>
     return Scaffold(
       appBar: AppBar(
         backgroundColor: kCard,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.straighten, color: kBlue),
+            tooltip: 'Inclinómetro',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const InclinometroPage()),
+            ),
+          ),
+        ],
         title: Row(
           children: [
             Container(
