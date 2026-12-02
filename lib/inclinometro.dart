@@ -747,7 +747,7 @@ class _VehiculoPainter extends CustomPainter {
       ..moveTo(-4.3 * u, -0.95 * u)
       ..lineTo(-4.3 * u, -3.85 * u)
       ..lineTo(2.4 * u, -3.85 * u)
-      ..quadraticCurveTo(3.35 * u, -3.85 * u, 3.45 * u, -3.0 * u)
+      ..quadraticBezierTo(3.35 * u, -3.85 * u, 3.45 * u, -3.0 * u)
       ..lineTo(3.95 * u, -2.05 * u)
       ..lineTo(3.95 * u, -0.95 * u)
       ..close();
