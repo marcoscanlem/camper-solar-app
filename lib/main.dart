@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'inclinometro.dart';
 
 void main() => runApp(const CamperSolarApp());
@@ -59,13 +61,68 @@ class CamperSolarApp extends StatelessWidget {
           tickMarkShape: SliderTickMarkShape.noTickMark,
         ),
       ),
-      home: const CamperHomePage(),
+      home: const MainShell(),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Estructura principal: barra inferior con Energía / Inclinómetro
+// ---------------------------------------------------------------------------
+class MainShell extends StatefulWidget {
+  const MainShell({super.key});
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _tab,
+        children: [
+          // La pantalla de energía se mantiene viva para no perder nada,
+          // pero se pausa su animación cuando no se ve.
+          TickerMode(
+            enabled: _tab == 0,
+            child: CamperHomePage(
+              onOpenInclinometro: () => setState(() => _tab = 1),
+            ),
+          ),
+          // El inclinómetro solo existe mientras está abierto
+          // (así no gasta sensor ni batería en segundo plano).
+          _tab == 1 ? const InclinometroPage() : const SizedBox.shrink(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: kCard,
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.solar_power_outlined),
+            selectedIcon: Icon(Icons.solar_power),
+            label: 'Energía',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.straighten),
+            selectedIcon: Icon(Icons.straighten),
+            label: 'Inclinómetro',
+          ),
+        ],
+      ),
     );
   }
 }
 
 class CamperHomePage extends StatefulWidget {
-  const CamperHomePage({super.key});
+  const CamperHomePage({super.key, this.onOpenInclinometro});
+
+  final VoidCallback? onOpenInclinometro;
 
   @override
   State<CamperHomePage> createState() => _CamperHomePageState();
@@ -73,9 +130,11 @@ class CamperHomePage extends StatefulWidget {
 
 class _CamperHomePageState extends State<CamperHomePage>
     with SingleTickerProviderStateMixin {
+  static const String _kPrefsKey = 'camper_config_v1';
+
   // Configuración del sistema
   double batteryCapacity = 150.0; // Ah
-  
+
   // Fuentes de energía y toggles de activación
   bool enableSolar = true;
   double solarPanels = 350.0; // W
@@ -125,6 +184,7 @@ class _CamperHomePageState extends State<CamperHomePage>
       vsync: this,
       duration: const Duration(seconds: 3),
     )..repeat();
+    _loadPrefs();
   }
 
   @override
@@ -134,6 +194,103 @@ class _CamperHomePageState extends State<CamperHomePage>
     _powerController.dispose();
     _hoursController.dispose();
     super.dispose();
+  }
+
+  // -------------------------------------------------------------------------
+  // Guardado y carga de datos
+  // -------------------------------------------------------------------------
+  Future<void> _loadPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_kPrefsKey);
+      if (raw == null) return;
+      final m = jsonDecode(raw);
+      if (m is! Map) return;
+
+      double d(String k, double def, double min, double max) {
+        final v = m[k];
+        if (v is num) return v.toDouble().clamp(min, max).toDouble();
+        return def;
+      }
+
+      bool b(String k, bool def) {
+        final v = m[k];
+        return v is bool ? v : def;
+      }
+
+      final loaded = <Appliance>[];
+      bool hasList = false;
+      final list = m['consumers'];
+      if (list is List) {
+        hasList = true;
+        for (final e in list) {
+          if (e is Map) {
+            final n = e['n'];
+            final p = e['p'];
+            final h = e['h'];
+            if (n is String && p is num && h is num) {
+              loaded.add(Appliance(n, p.toDouble(), h.toDouble()));
+            }
+          }
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        batteryCapacity = d('batteryCapacity', batteryCapacity, 50, 400);
+        enableSolar = b('enableSolar', enableSolar);
+        solarPanels = d('solarPanels', solarPanels, 50, 1000);
+        sunHours = d('sunHours', sunHours, 1, 8);
+        enableBooster = b('enableBooster', enableBooster);
+        boosterAlternator = d('boosterAlternator', boosterAlternator, 0, 100);
+        drivingHours = d('drivingHours', drivingHours, 0, 6);
+        enableShore230 = b('enableShore230', enableShore230);
+        shorePowerAmps = d('shorePowerAmps', shorePowerAmps, 5, 50);
+        shoreHours = d('shoreHours', shoreHours, 0, 24);
+        final t = m['batteryType'];
+        if (t is String && batteryEfficiencyMap.containsKey(t)) {
+          batteryType = t;
+        }
+        if (hasList) {
+          consumers
+            ..clear()
+            ..addAll(loaded);
+        }
+      });
+    } catch (_) {
+      // Si algo falla se quedan los valores por defecto.
+    }
+  }
+
+  Future<void> _save() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _kPrefsKey,
+        jsonEncode({
+          'batteryCapacity': batteryCapacity,
+          'enableSolar': enableSolar,
+          'solarPanels': solarPanels,
+          'sunHours': sunHours,
+          'enableBooster': enableBooster,
+          'boosterAlternator': boosterAlternator,
+          'drivingHours': drivingHours,
+          'enableShore230': enableShore230,
+          'shorePowerAmps': shorePowerAmps,
+          'shoreHours': shoreHours,
+          'batteryType': batteryType,
+          'consumers': [
+            for (final c in consumers) {'n': c.name, 'p': c.power, 'h': c.hours}
+          ],
+        }),
+      );
+    } catch (_) {}
+  }
+
+  /// setState + guardado automático.
+  void _update(VoidCallback fn) {
+    setState(fn);
+    _save();
   }
 
   void _addConsumer() {
@@ -153,7 +310,7 @@ class _CamperHomePageState extends State<CamperHomePage>
       );
       return;
     }
-    setState(() {
+    _update(() {
       consumers.add(Appliance(name, power, hours));
       _nameController.clear();
       _powerController.clear();
@@ -203,7 +360,7 @@ class _CamperHomePageState extends State<CamperHomePage>
       final pv = parseNum(p.text);
       final hv = parseNum(h.text);
       if (pv != null && pv >= 0 && hv != null && hv >= 0 && hv <= 24) {
-        setState(() {
+        _update(() {
           c.power = pv;
           c.hours = hv;
         });
@@ -216,25 +373,28 @@ class _CamperHomePageState extends State<CamperHomePage>
     final usableDepth = batteryEfficiencyMap[batteryType] ?? 0.50;
 
     final dailyConsumption = consumers.fold<double>(0, (s, a) => s + a.wh);
-    
+
     final dailySolar = enableSolar ? (solarPanels * sunHours) : 0.0;
-    final dailyAlternator = enableBooster ? (boosterAlternator * drivingHours * 12.0) : 0.0;
-    final dailyShore = enableShore230 ? (shorePowerAmps * 12.0 * shoreHours) : 0.0;
+    final dailyAlternator =
+        enableBooster ? (boosterAlternator * drivingHours * 12.0) : 0.0;
+    final dailyShore =
+        enableShore230 ? (shorePowerAmps * 12.0 * shoreHours) : 0.0;
 
     final totalInput = dailySolar + dailyAlternator + dailyShore;
     final netBalance = totalInput - dailyConsumption;
     final totalBatteryWh = batteryCapacity * 12.0;
     final usableBatteryWh = totalBatteryWh * usableDepth;
-    
-    // CORRECCIÓN LÓGICA: Si hay autosuficiencia (balance >= 0), la autonomía es infinita.
-    // Si hay déficit, calculamos los días reales que aguantaría la batería descargándose.
-    final double autonomyDays = netBalance >= 0 
+
+    // Si hay autosuficiencia (balance >= 0), la autonomía es infinita.
+    final double autonomyDays = netBalance >= 0
         ? -1.0 // Marcador de infinito
-        : (dailyConsumption > totalInput ? usableBatteryWh / (dailyConsumption - totalInput) : 0.0);
+        : (dailyConsumption > totalInput
+            ? usableBatteryWh / (dailyConsumption - totalInput)
+            : 0.0);
 
     final isSelfSufficient = netBalance >= 0;
     final coverage = dailyConsumption > 0 ? totalInput / dailyConsumption : 1.0;
-    
+
     final soc = usableBatteryWh > 0
         ? ((usableBatteryWh + math.min(0.0, netBalance)) / usableBatteryWh)
             .clamp(0.0, 1.0)
@@ -244,16 +404,6 @@ class _CamperHomePageState extends State<CamperHomePage>
     return Scaffold(
       appBar: AppBar(
         backgroundColor: kCard,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.straighten, color: kBlue),
-            tooltip: 'Inclinómetro',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const InclinometroPage()),
-            ),
-          ),
-        ],
         title: Row(
           children: [
             Container(
@@ -276,6 +426,10 @@ class _CamperHomePageState extends State<CamperHomePage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (widget.onOpenInclinometro != null) ...[
+                _buildLevelBanner(),
+                const SizedBox(height: 16),
+              ],
               _buildDiagramCard(
                 isSelfSufficient: isSelfSufficient,
                 totalInput: totalInput,
@@ -307,6 +461,54 @@ class _CamperHomePageState extends State<CamperHomePage>
               const SizedBox(height: 24),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  // Tarjeta visible para entrar al inclinómetro
+  Widget _buildLevelBanner() {
+    return InkWell(
+      onTap: widget.onOpenInclinometro,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [op(kAmber, 0.22), op(kAmber, 0.08)],
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: op(kAmber, 0.5)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: op(kAmber, 0.25),
+              ),
+              child: const Icon(Icons.local_parking, color: kAmber, size: 26),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Nivelar al aparcar',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 15)),
+                  SizedBox(height: 2),
+                  Text(
+                    'Mide la inclinación con el móvil y te dice cuántos cm '
+                    'calzar cada rueda.',
+                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: kAmber),
+          ],
         ),
       ),
     );
@@ -439,7 +641,6 @@ class _CamperHomePageState extends State<CamperHomePage>
             ],
           ),
           const SizedBox(height: 12),
-
           AspectRatio(
             aspectRatio: 400 / 340,
             child: Container(
@@ -498,8 +699,7 @@ class _CamperHomePageState extends State<CamperHomePage>
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.power,
-                                  color: kBlue, size: 13),
+                              const Icon(Icons.power, color: kBlue, size: 13),
                               const SizedBox(width: 4),
                               Text('230V (${fmt(shoreHours)}h)',
                                   style: const TextStyle(
@@ -534,16 +734,22 @@ class _CamperHomePageState extends State<CamperHomePage>
             ),
           ),
           const SizedBox(height: 12),
-
           Row(
             children: [
               _metricBox('Batería', '${totalBatteryWh.toInt()} Wh', kGreen),
               const SizedBox(width: 6),
-              _metricBox('Solar/día', enableSolar ? '+${dailySolar.toInt()} Wh' : '0 Wh', kAmber),
+              _metricBox('Solar/día',
+                  enableSolar ? '+${dailySolar.toInt()} Wh' : '0 Wh', kAmber),
               const SizedBox(width: 6),
-              _metricBox('Booster/día', enableBooster ? '+${dailyAlternator.toInt()} Wh' : '0 Wh', kBlue),
+              _metricBox(
+                  'Booster/día',
+                  enableBooster ? '+${dailyAlternator.toInt()} Wh' : '0 Wh',
+                  kBlue),
               const SizedBox(width: 6),
-              _metricBox('230V/día', enableShore230 ? '+${dailyShore.toInt()} Wh' : '0 Wh', Colors.purpleAccent),
+              _metricBox(
+                  '230V/día',
+                  enableShore230 ? '+${dailyShore.toInt()} Wh' : '0 Wh',
+                  Colors.purpleAccent),
             ],
           ),
         ],
@@ -587,10 +793,13 @@ class _CamperHomePageState extends State<CamperHomePage>
     required double coverage,
   }) {
     final barColor = coverage >= 1 ? kGreen : (coverage >= 0.7 ? kAmber : kRed);
-    
-    // Si autonomyDays es -1, mostramos Infinito (∞)
-    final autoText = autonomyDays < 0 ? 'Infinito (∞)' : '${autonomyDays.toStringAsFixed(1)} días';
-    final autoColor = autonomyDays < 0 ? kGreen : (autonomyDays >= 2 ? kGreen : (autonomyDays >= 1 ? kAmber : kRed));
+
+    final autoText = autonomyDays < 0
+        ? 'Infinito (∞)'
+        : '${autonomyDays.toStringAsFixed(1)} días';
+    final autoColor = autonomyDays < 0
+        ? kGreen
+        : (autonomyDays >= 2 ? kGreen : (autonomyDays >= 1 ? kAmber : kRed));
 
     return Container(
       width: double.infinity,
@@ -616,7 +825,8 @@ class _CamperHomePageState extends State<CamperHomePage>
             children: [
               _bigStat('Consumo diario', '${dailyConsumption.toInt()} Wh',
                   Colors.white),
-              _bigStat('Entrada diaria', '${totalInput.toInt()} Wh', Colors.white),
+              _bigStat(
+                  'Entrada diaria', '${totalInput.toInt()} Wh', Colors.white),
               _bigStat('Autonomía útil', autoText, autoColor),
             ],
           ),
@@ -719,69 +929,78 @@ class _CamperHomePageState extends State<CamperHomePage>
                       ))
                   .toList(),
               onChanged: (v) {
-                if (v != null) setState(() => batteryType = v);
+                if (v != null) _update(() => batteryType = v);
               },
             ),
           ),
           const SizedBox(height: 12),
           _slider(Icons.battery_charging_full, 'Capacidad batería', 'Ah',
-              batteryCapacity, 50, 400, 5, (v) => setState(() => batteryCapacity = v)),
-          
+              batteryCapacity, 50, 400, 5,
+              (v) => _update(() => batteryCapacity = v)),
           const Divider(height: 24, color: Colors.white12),
-          
           Row(
             children: [
               const Icon(Icons.solar_power, color: kAmber, size: 20),
               const SizedBox(width: 8),
-              const Expanded(child: Text('Paneles solares', style: TextStyle(fontWeight: FontWeight.bold))),
+              const Expanded(
+                  child: Text('Paneles solares',
+                      style: TextStyle(fontWeight: FontWeight.bold))),
               Switch(
                 value: enableSolar,
                 activeColor: kAmber,
-                onChanged: (val) => setState(() => enableSolar = val),
+                onChanged: (val) => _update(() => enableSolar = val),
               ),
             ],
           ),
           if (enableSolar) ...[
-            _slider(Icons.wb_sunny, 'Potencia paneles', 'W', solarPanels, 50, 1000, 25, (v) => setState(() => solarPanels = v)),
-            _slider(Icons.access_time, 'Horas de sol pico', 'h/día', sunHours, 1, 8, 0.5, (v) => setState(() => sunHours = v)),
+            _slider(Icons.wb_sunny, 'Potencia paneles', 'W', solarPanels, 50,
+                1000, 25, (v) => _update(() => solarPanels = v)),
+            _slider(Icons.access_time, 'Horas de sol pico', 'h/día', sunHours,
+                1, 8, 0.5, (v) => _update(() => sunHours = v)),
           ],
-
           const Divider(height: 24, color: Colors.white12),
-
           Row(
             children: [
               const Icon(Icons.bolt, color: kBlue, size: 20),
               const SizedBox(width: 8),
-              const Expanded(child: Text('Booster alternador', style: TextStyle(fontWeight: FontWeight.bold))),
+              const Expanded(
+                  child: Text('Booster alternador',
+                      style: TextStyle(fontWeight: FontWeight.bold))),
               Switch(
                 value: enableBooster,
                 activeColor: kBlue,
-                onChanged: (val) => setState(() => enableBooster = val),
+                onChanged: (val) => _update(() => enableBooster = val),
               ),
             ],
           ),
           if (enableBooster) ...[
-            _slider(Icons.electric_car, 'Intensidad booster', 'A', boosterAlternator, 0, 100, 5, (v) => setState(() => boosterAlternator = v)),
-            _slider(Icons.timer, 'Horas de conducción', 'h/día', drivingHours, 0, 6, 0.5, (v) => setState(() => drivingHours = v)),
+            _slider(Icons.electric_car, 'Intensidad booster', 'A',
+                boosterAlternator, 0, 100, 5,
+                (v) => _update(() => boosterAlternator = v)),
+            _slider(Icons.timer, 'Horas de conducción', 'h/día', drivingHours,
+                0, 6, 0.5, (v) => _update(() => drivingHours = v)),
           ],
-
           const Divider(height: 24, color: Colors.white12),
-
           Row(
             children: [
               const Icon(Icons.power, color: Colors.purpleAccent, size: 20),
               const SizedBox(width: 8),
-              const Expanded(child: Text('Toma exterior 230V (Camping)', style: TextStyle(fontWeight: FontWeight.bold))),
+              const Expanded(
+                  child: Text('Toma exterior 230V (Camping)',
+                      style: TextStyle(fontWeight: FontWeight.bold))),
               Switch(
                 value: enableShore230,
                 activeColor: Colors.purpleAccent,
-                onChanged: (val) => setState(() => enableShore230 = val),
+                onChanged: (val) => _update(() => enableShore230 = val),
               ),
             ],
           ),
           if (enableShore230) ...[
-            _slider(Icons.ev_station, 'Cargador 230V', 'A (12V)', shorePowerAmps, 5, 50, 5, (v) => setState(() => shorePowerAmps = v)),
-            _slider(Icons.timer_outlined, 'Horas conectado a 230V', 'h/día', shoreHours, 0, 24, 1, (v) => setState(() => shoreHours = v)),
+            _slider(Icons.ev_station, 'Cargador 230V', 'A (12V)',
+                shorePowerAmps, 5, 50, 5,
+                (v) => _update(() => shorePowerAmps = v)),
+            _slider(Icons.timer_outlined, 'Horas conectado a 230V', 'h/día',
+                shoreHours, 0, 24, 1, (v) => _update(() => shoreHours = v)),
           ],
         ],
       ),
@@ -803,7 +1022,8 @@ class _CamperHomePageState extends State<CamperHomePage>
               const SizedBox(width: 8),
               Expanded(
                 child: Text(label,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                    style:
+                        const TextStyle(color: Colors.white70, fontSize: 13)),
               ),
               Text('${fmt(value)} $unit',
                   style: const TextStyle(
@@ -874,8 +1094,7 @@ class _CamperHomePageState extends State<CamperHomePage>
                     IconButton(
                       icon: const Icon(Icons.delete, size: 20),
                       color: kRed,
-                      onPressed: () =>
-                          setState(() => consumers.removeAt(i)),
+                      onPressed: () => _update(() => consumers.removeAt(i)),
                     ),
                   ],
                 ),
@@ -960,6 +1179,9 @@ class _CamperHomePageState extends State<CamperHomePage>
   }
 }
 
+// ---------------------------------------------------------------------------
+// Dibujo del esquema (inspirado en el logo de la app)
+// ---------------------------------------------------------------------------
 class CamperVanPainter extends CustomPainter {
   final Animation<double> anim;
   final double soc;
@@ -996,9 +1218,12 @@ class CamperVanPainter extends CustomPainter {
     canvas.scale(size.width / w, size.height / h);
 
     _drawSun(canvas);
+    _drawDashedRays(canvas);
     _drawPanel(canvas);
-    _drawShoreSocket(canvas);
+    _drawShoreBadge(canvas);
     _drawVan(canvas);
+    _drawCalzos(canvas);
+    _drawGauge(canvas);
     _drawBattery(canvas);
     _drawFlows(canvas);
 
@@ -1041,13 +1266,42 @@ class CamperVanPainter extends CustomPainter {
     }
   }
 
-  void _drawShoreSocket(Canvas canvas) {
-    if (!shoreOn) return;
-    const pos = Offset(360, 185);
+  // Rayitos discontinuos sobre el panel (como en el logo)
+  void _drawDashedRays(Canvas canvas) {
+    if (!solarOn) return;
+    const c = Offset(262, 72);
+    for (int i = 0; i < 6; i++) {
+      final a = -math.pi * (0.18 + 0.64 * i / 5);
+      final pulse = 0.55 + 0.45 * math.sin(anim.value * 2 * math.pi + i);
+      final p = Paint()
+        ..color = op(kAmber, pulse)
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(
+        Offset(c.dx + 44 * math.cos(a), c.dy + 44 * math.sin(a)),
+        Offset(c.dx + 54 * math.cos(a), c.dy + 54 * math.sin(a)),
+        p,
+      );
+    }
+  }
 
-    canvas.drawCircle(pos, 12, Paint()..color = op(kBlue, 0.2));
-    canvas.drawCircle(pos, 8, Paint()..color = kBlue);
-    _text(canvas, '230V', Offset(pos.dx, pos.dy - 16), 8, kBlue);
+  // Etiqueta 230V a la derecha de la autocaravana
+  void _drawShoreBadge(Canvas canvas) {
+    final r = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(344, 168, 52, 24),
+      const Radius.circular(7),
+    );
+    final c = shoreOn ? kBlue : Colors.white24;
+    canvas.drawRRect(r, Paint()..color = op(c, shoreOn ? 0.35 : 0.12));
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..color = c
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8,
+    );
+    _text(canvas, '230V', const Offset(370, 180), 11,
+        shoreOn ? Colors.white : Colors.white38);
   }
 
   void _drawPanel(Canvas canvas) {
@@ -1074,7 +1328,9 @@ class CamperVanPainter extends CustomPainter {
       path,
       Paint()
         ..shader = LinearGradient(
-          colors: solarOn ? [const Color(0xFF2A5C8F), const Color(0xFF0B1B33)] : [Colors.grey.shade800, Colors.grey.shade900],
+          colors: solarOn
+              ? [const Color(0xFF2A5C8F), const Color(0xFF0B1B33)]
+              : [Colors.grey.shade800, Colors.grey.shade900],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ).createShader(const Rect.fromLTRB(200, 50, 315, 84)),
@@ -1088,7 +1344,8 @@ class CamperVanPainter extends CustomPainter {
         final t = i / 7;
         canvas.drawLine(Offset.lerp(tl, tr, t)!, Offset.lerp(bl, br, t)!, grid);
       }
-      canvas.drawLine(Offset.lerp(tl, bl, 0.5)!, Offset.lerp(tr, br, 0.5)!, grid);
+      canvas.drawLine(
+          Offset.lerp(tl, bl, 0.5)!, Offset.lerp(tr, br, 0.5)!, grid);
     }
 
     canvas.drawPath(
@@ -1105,7 +1362,8 @@ class CamperVanPainter extends CustomPainter {
       const Radius.circular(8),
     );
     canvas.drawRRect(pill, Paint()..color = op(Colors.black, 0.6));
-    _text(canvas, solarOn ? '${solarW.toInt()} W' : 'OFF', const Offset(257, 67), 11, solarOn ? kAmber : Colors.white38);
+    _text(canvas, solarOn ? '${solarW.toInt()} W' : 'OFF',
+        const Offset(257, 67), 11, solarOn ? kAmber : Colors.white38);
   }
 
   void _drawVan(Canvas canvas) {
@@ -1163,7 +1421,9 @@ class CamperVanPainter extends CustomPainter {
       Paint()..color = kAmber,
     );
 
-    canvas.drawLine(const Offset(180, 33), const Offset(435, 33),
+    canvas.drawLine(
+        const Offset(180, 33),
+        const Offset(435, 33),
         Paint()
           ..color = edge
           ..strokeWidth = 3
@@ -1219,7 +1479,11 @@ class CamperVanPainter extends CustomPainter {
 
     final booster = RRect.fromRectAndRadius(
         const Rect.fromLTWH(300, 112, 56, 40), const Radius.circular(8));
-    canvas.drawRRect(booster, Paint()..color = boosterOn ? const Color(0xFFF59E0B) : Colors.grey.shade700);
+    canvas.drawRRect(
+        booster,
+        Paint()
+          ..color =
+              boosterOn ? const Color(0xFFF59E0B) : Colors.grey.shade700);
     canvas.drawRRect(
       booster,
       Paint()
@@ -1239,9 +1503,107 @@ class CamperVanPainter extends CustomPainter {
 
     canvas.restore();
 
-    _text(canvas, 'BOOSTER', const Offset(255, 166), 6.5, boosterOn ? const Color(0xFF1F2937) : Colors.white38);
-    _text(canvas, boosterOn ? '${boosterA.toInt()} A' : 'OFF', const Offset(255, 177), 9,
+    _text(canvas, 'BOOSTER', const Offset(255, 166), 6.5,
         boosterOn ? const Color(0xFF1F2937) : Colors.white38);
+    _text(canvas, boosterOn ? '${boosterA.toInt()} A' : 'OFF',
+        const Offset(255, 177), 9,
+        boosterOn ? const Color(0xFF1F2937) : Colors.white38);
+  }
+
+  // Línea de suelo y calzos ámbar bajo las ruedas (como en el logo)
+  void _drawCalzos(Canvas canvas) {
+    canvas.drawLine(
+      const Offset(14, 242),
+      const Offset(386, 242),
+      Paint()
+        ..color = op(Colors.white, 0.22)
+        ..strokeWidth = 1.5,
+    );
+
+    for (final cx in [100.0, 268.0]) {
+      final wedge = Path()
+        ..moveTo(cx - 34, 242)
+        ..lineTo(cx + 14, 242)
+        ..lineTo(cx + 14, 233)
+        ..lineTo(cx + 6, 231)
+        ..close();
+      canvas.drawPath(wedge, Paint()..color = kAmber);
+      canvas.drawPath(
+        wedge,
+        Paint()
+          ..color = const Color(0xFFB45309)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..strokeJoin = StrokeJoin.round,
+      );
+      final stria = Paint()
+        ..color = const Color(0xFFB45309)
+        ..strokeWidth = 1.2;
+      for (final dx in [-24.0, -15.0, -6.0]) {
+        canvas.drawLine(Offset(cx + dx, 242), Offset(cx + dx + 8, 237), stria);
+      }
+    }
+  }
+
+  // Indicador de inclinación abajo a la izquierda (como en el logo)
+  void _drawGauge(Canvas canvas) {
+    const c = Offset(52, 296);
+    canvas.drawCircle(c, 27, Paint()..color = const Color(0xFF0B1220));
+    canvas.drawCircle(
+      c,
+      27,
+      Paint()
+        ..color = const Color(0xFF64748B)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+
+    final tick = Paint()
+      ..color = op(Colors.white, 0.6)
+      ..strokeWidth = 1;
+    for (int i = 0; i <= 10; i++) {
+      final a = math.pi * (0.75 + 1.5 * i / 10);
+      canvas.drawLine(
+        Offset(c.dx + 20 * math.cos(a), c.dy + 20 * math.sin(a)),
+        Offset(c.dx + 24 * math.cos(a), c.dy + 24 * math.sin(a)),
+        tick,
+      );
+    }
+
+    // Aguja con un ligero balanceo
+    final na = 1.5 * math.pi + 0.22 * math.sin(anim.value * 2 * math.pi);
+    canvas.drawLine(
+      c,
+      Offset(c.dx + 19 * math.cos(na), c.dy + 19 * math.sin(na)),
+      Paint()
+        ..color = kGreen
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(c, 5, Paint()..color = kGreen);
+    _text(canvas, '-3° / +4°', Offset(c.dx, c.dy + 15), 6.5, Colors.white70);
+
+    // Flecha verde curva alrededor
+    final arc = Rect.fromCircle(center: c, radius: 33);
+    final arrow = Paint()
+      ..color = kGreen
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    const start = -1.3;
+    const sweep = 1.9;
+    canvas.drawArc(arc, start, sweep, false, arrow);
+
+    const endA = start + sweep;
+    final p = Offset(c.dx + 33 * math.cos(endA), c.dy + 33 * math.sin(endA));
+    final dir = Offset(-math.sin(endA), math.cos(endA));
+    final perp = Offset(-dir.dy, dir.dx);
+    final head = Path()
+      ..moveTo(p.dx + dir.dx * 7, p.dy + dir.dy * 7)
+      ..lineTo(p.dx + perp.dx * 4.5, p.dy + perp.dy * 4.5)
+      ..lineTo(p.dx - perp.dx * 4.5, p.dy - perp.dy * 4.5)
+      ..close();
+    canvas.drawPath(head, Paint()..color = kGreen);
   }
 
   void _drawBattery(Canvas canvas) {
@@ -1265,22 +1627,27 @@ class CamperVanPainter extends CustomPainter {
     final Color c = soc > 0.5
         ? const Color(0xFF10B981)
         : (soc > 0.25 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
-    final filled = (soc * 4).ceil().clamp(0, 4);
-    for (int i = 0; i < 4; i++) {
+    final filled = (soc * 5).ceil().clamp(0, 5);
+    const segW = 20.8;
+    for (int i = 0; i < 5; i++) {
+      final segColor = Color.lerp(
+          const Color(0xFF22C55E), const Color(0xFFF97316), i / 4)!;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-            Rect.fromLTWH(x + 8 + i * 29.5, y + 6, 25.5, 22),
+            Rect.fromLTWH(x + 7 + i * (segW + 3), y + 6, segW, 22),
             const Radius.circular(3)),
-        Paint()..color = i < filled ? c : const Color(0xFF334155),
+        Paint()..color = i < filled ? segColor : const Color(0xFF334155),
       );
     }
 
-    _text(canvas, 'CARGA ${(soc * 100).round()} %', const Offset(185, 312), 11, c);
+    _text(canvas, 'CARGA ${(soc * 100).round()} %', const Offset(185, 312), 11,
+        c);
     _text(canvas, '${usableWh.toInt()} Wh útiles · al final del día',
         const Offset(185, 327), 8, Colors.white70);
   }
 
   void _drawFlows(Canvas canvas) {
+    // Panel -> booster
     _flowLine(
       canvas,
       const [Offset(255, 84), Offset(255, 158)],
@@ -1288,22 +1655,28 @@ class CamperVanPainter extends CustomPainter {
       solarOn,
     );
 
-    if (shoreOn) {
-      _flowLine(
-        canvas,
-        const [Offset(320, 185), Offset(240, 185), Offset(215, 258)],
-        kBlue,
-        true,
-      );
-    }
-
+    // 230V -> batería (azul, entra por la derecha como en el logo)
     _flowLine(
       canvas,
-      const [Offset(255, 184), Offset(255, 192), Offset(215, 192), Offset(215, 258)],
+      const [Offset(370, 193), Offset(370, 279), Offset(262, 279)],
+      kBlue,
+      shoreOn,
+    );
+
+    // Booster -> batería
+    _flowLine(
+      canvas,
+      const [
+        Offset(255, 184),
+        Offset(255, 192),
+        Offset(215, 192),
+        Offset(215, 258)
+      ],
       kGreen,
       solarOn || boosterOn || shoreOn,
     );
 
+    // Batería -> consumo
     _flowLine(
       canvas,
       const [Offset(155, 260), Offset(155, 224)],
@@ -1311,7 +1684,8 @@ class CamperVanPainter extends CustomPainter {
       true,
     );
 
-    _text(canvas, '+${inputWh.toInt()} Wh/d', const Offset(264, 247), 8.5, kGreen);
+    _text(canvas, '+${inputWh.toInt()} Wh/d', const Offset(280, 262), 8.5,
+        kGreen);
     _text(canvas, '-${usedWh.toInt()} Wh/d', const Offset(112, 247), 8.5, kRed);
   }
 
