@@ -11,6 +11,9 @@ import 'package:sensors_plus/sensors_plus.dart';
 /// Tolerancia para dar la autocaravana por nivelada (grados).
 const double _kTol = 1.0;
 
+/// Ángulo inicial de la cámara 3D (radianes): vista 3/4 delantera derecha.
+const double _kAzimInicial = 2.5;
+
 class InclinometroPage extends StatefulWidget {
   const InclinometroPage({super.key});
 
@@ -32,6 +35,9 @@ class _InclinometroPageState extends State<InclinometroPage>
 
   double _via = 200;
   double _batalla = 380;
+
+  // Giro de la cámara 3D (se cambia arrastrando con el dedo).
+  double _azim = _kAzimInicial;
 
   // Suavizado: cuanto más pequeño, más estable (y más lento) el nivel.
   static const double _suavizado = 0.07;
@@ -93,6 +99,14 @@ class _InclinometroPageState extends State<InclinometroPage>
       grados.abs() * math.pi / 180,
     ) * distancia;
   }
+
+  // Altura (cm) que hay que levantar cada lado / extremo.
+  double get _calzoDer => _rollC > _kTol ? _calzo(_rollC, _via) : 0;
+  double get _calzoIzq => _rollC < -_kTol ? _calzo(_rollC, _via) : 0;
+  double get _calzoTras =>
+      _pitchC > _kTol ? _calzo(_pitchC, _batalla) : 0;
+  double get _calzoDel =>
+      _pitchC < -_kTol ? _calzo(_pitchC, _batalla) : 0;
 
   Color _colorPara(double grados) {
     final a = grados.abs();
@@ -239,11 +253,80 @@ class _InclinometroPageState extends State<InclinometroPage>
 
           const SizedBox(height: 16),
 
+          // ---------- VISTA 3D CON CALZOS ----------
+          Container(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: cs.outlineVariant.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  'Vista 3D y calzos',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragUpdate: (d) {
+                    setState(() => _azim += d.delta.dx * 0.012);
+                  },
+                  onDoubleTap: () {
+                    setState(() => _azim = _kAzimInicial);
+                  },
+                  child: SizedBox(
+                    height: 340,
+                    width: double.infinity,
+                    child: CustomPaint(
+                      painter: _Vehiculo3DPainter(
+                        anim: _anim,
+                        roll: _rollC,
+                        pitch: _pitchC,
+                        via: _via,
+                        batalla: _batalla,
+                        calzoDI: _calzoDel + _calzoIzq,
+                        calzoDD: _calzoDel + _calzoDer,
+                        calzoTI: _calzoTras + _calzoIzq,
+                        calzoTD: _calzoTras + _calzoDer,
+                        azim: _azim,
+                        color: colorEstado,
+                        lineColor:
+                            cs.onSurface.withValues(alpha: 0.45),
+                        textColor:
+                            cs.onSurface.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ),
+                ),
+                Text(
+                  'Arrastra para girar la vista · doble toque para '
+                  'restablecerla.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 6),
+
+          Text(
+            'El dibujo exagera la inclinación y el tamaño del calzo; '
+            'los centímetros de cada etiqueta son los reales. '
+            'La línea discontinua es la horizontal.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+
+          const SizedBox(height: 12),
+
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: _TarjetaVehiculo(
+                child: _TarjetaAngulo(
                   titulo: 'Frontal (Pitch)',
                   grados: _pitchC,
                   detalle: _pitchC.abs() <= _kTol
@@ -252,13 +335,12 @@ class _InclinometroPageState extends State<InclinometroPage>
                           ? 'Morro alto'
                           : 'Morro bajo'),
                   color: _colorPara(_pitchC),
-                  lateral: false,
-                  anim: _anim,
+                  calzo: _calzoTras + _calzoDel,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _TarjetaVehiculo(
+                child: _TarjetaAngulo(
                   titulo: 'Lateral (Roll)',
                   grados: _rollC,
                   detalle: _rollC.abs() <= _kTol
@@ -267,19 +349,10 @@ class _InclinometroPageState extends State<InclinometroPage>
                           ? 'Lado derecho bajo'
                           : 'Lado izquierdo bajo'),
                   color: _colorPara(_rollC),
-                  lateral: true,
-                  anim: _anim,
+                  calzo: _calzoDer + _calzoIzq,
                 ),
               ),
             ],
-          ),
-
-          const SizedBox(height: 6),
-
-          Text(
-            'El dibujo exagera la inclinación para facilitar '
-            'la lectura visual.',
-            style: Theme.of(context).textTheme.bodySmall,
           ),
 
           const SizedBox(height: 12),
@@ -443,25 +516,23 @@ class _EstadoChip extends StatelessWidget {
 }
 
 // ======================================================
-// TARJETA DE VEHÍCULO
+// TARJETA DE ÁNGULO (solo datos; el dibujo es la vista 3D)
 // ======================================================
 
-class _TarjetaVehiculo extends StatelessWidget {
-  const _TarjetaVehiculo({
+class _TarjetaAngulo extends StatelessWidget {
+  const _TarjetaAngulo({
     required this.titulo,
     required this.grados,
     required this.detalle,
     required this.color,
-    required this.lateral,
-    required this.anim,
+    required this.calzo,
   });
 
   final String titulo;
   final double grados;
   final String detalle;
   final Color color;
-  final bool lateral;
-  final Animation<double> anim;
+  final double calzo;
 
   @override
   Widget build(BuildContext context) {
@@ -513,28 +584,14 @@ class _TarjetaVehiculo extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 8),
-          SizedBox(
-            height: 150,
-            width: double.infinity,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(
-                begin: 0,
-                end: grados,
-              ),
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOut,
-              builder: (context, valor, _) {
-                return CustomPaint(
-                  painter: _VehiculoPainter(
-                    anim: anim,
-                    angulo: valor,
-                    objetivo: grados,
-                    lateral: lateral,
-                    color: color,
-                  ),
-                );
-              },
-            ),
+          Text(
+            calzo > 0
+                ? 'Calzo: ${calzo.round()} cm'
+                : 'Sin calzo',
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(color: color),
           ),
         ],
       ),
@@ -779,117 +836,379 @@ class _NivelPainter extends CustomPainter {
 }
 
 // ======================================================
-// AUTOCARAVANA (MISMO DISEÑO QUE EL LOGO)
+// MOTOR 3D MÍNIMO
 // ======================================================
 //
-// Vista de perfil (frontal): morro a la izquierda, como en el logo.
-// Vista trasera (lateral): se ve la parte de atrás.
-// Se inclina todo el conjunto (autocaravana + suelo) respecto a la
-// línea horizontal de puntos, que se queda fija.
+// Sistema del vehículo (cm): X = derecha, Y = arriba, Z = delante.
+// El origen es el centro del suelo bajo la autocaravana.
+// La autocaravana y el suelo se inclinan juntos respecto a la
+// horizontal real (línea discontinua), que se queda fija.
 
-class _VehiculoPainter extends CustomPainter {
-  _VehiculoPainter({
+class _V3 {
+  const _V3(this.x, this.y, this.z);
+
+  final double x;
+  final double y;
+  final double z;
+
+  _V3 operator -(_V3 o) => _V3(x - o.x, y - o.y, z - o.z);
+
+  double dot(_V3 o) => x * o.x + y * o.y + z * o.z;
+}
+
+/// Cara plana con su normal exterior (en el sistema del vehículo).
+class _Cara {
+  const _Cara(this.pts, this.n, this.color, {this.borde});
+
+  final List<_V3> pts;
+  final _V3 n;
+  final Color color;
+  final Color? borde;
+}
+
+class _Rueda {
+  const _Rueda(this.x, this.z, this.calzo);
+
+  final double x;
+  final double z;
+
+  /// Centímetros que hay que levantar esta rueda.
+  final double calzo;
+}
+
+class _Vehiculo3DPainter extends CustomPainter {
+  _Vehiculo3DPainter({
     required this.anim,
-    required this.angulo,
-    required this.objetivo,
-    required this.lateral,
+    required this.roll,
+    required this.pitch,
+    required this.via,
+    required this.batalla,
+    required this.calzoDI,
+    required this.calzoDD,
+    required this.calzoTI,
+    required this.calzoTD,
+    required this.azim,
     required this.color,
+    required this.lineColor,
+    required this.textColor,
   }) : super(repaint: anim);
 
   final Animation<double> anim;
-  final double angulo;
-  final double objetivo;
-  final bool lateral;
+  final double roll;
+  final double pitch;
+  final double via;
+  final double batalla;
+
+  // Calzo (cm) de cada rueda: Delantera/Trasera + Izquierda/Derecha.
+  final double calzoDI;
+  final double calzoDD;
+  final double calzoTI;
+  final double calzoTD;
+
+  final double azim;
   final Color color;
+  final Color lineColor;
+  final Color textColor;
 
   static const double _exag = 2.5;
+
+  // Cámara
+  static const double _elev = 0.44; // ≈ 25°
+  static const double _dist = 2200;
+  static const double _objY = 130;
+
+  // Medidas fijas (cm)
+  static const double _radio = 38;
+  static const double _ancho = 20;
+  static const double _suelo = 45;
 
   static const Color _tinta = Color(0xFF0B1220);
   static const Color _blanco = Color(0xFFF8FAFC);
   static const Color _gris = Color(0xFFC9D1DA);
+  static const Color _cristal = Color(0xFF1B2638);
   static const Color _solColor = Color(0xFFFBBF24);
 
-  // Coordenadas del dibujo de perfil, tomadas del logo (1024 px).
-  // El origen del lienzo es el punto central del suelo.
-  Offset _o(double u, double x, double y) =>
-      Offset((x - 485) / 100 * u, (y - 742) / 100 * u);
+  // Valores calculados en cada pintado
+  late double _cr, _sr, _cp, _sp;
+  late double _ca, _sa, _ce, _se;
+  late double _k, _cx, _cy;
 
-  Paint _trazo(double u) => Paint()
-    ..color = _tinta
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 0.05 * u
-    ..strokeJoin = StrokeJoin.round
-    ..strokeCap = StrokeCap.round;
+  double get _zf => batalla / 2 + 90;
+  double get _zr => -(batalla / 2 + 140);
+  double get _hw => via / 2 - 10;
+
+  void _preparar(Size size) {
+    double ang(double deg) =>
+        (deg * _exag).clamp(-14.0, 14.0).toDouble() *
+        math.pi /
+        180;
+
+    // Roll > 0: lado derecho bajo. Pitch > 0: morro alto.
+    final tr = -ang(roll);
+    final tp = -ang(pitch);
+
+    _cr = math.cos(tr);
+    _sr = math.sin(tr);
+    _cp = math.cos(tp);
+    _sp = math.sin(tp);
+
+    _ca = math.cos(azim);
+    _sa = math.sin(azim);
+    _ce = math.cos(_elev);
+    _se = math.sin(_elev);
+
+    final largo = batalla + 230;
+    final ext = math.sqrt(
+      math.pow(largo + 110, 2) + math.pow(via + 40, 2),
+    );
+
+    _k = size.width * 0.82 / ext;
+    _cx = size.width / 2;
+    _cy = size.height * 0.56;
+  }
+
+  // Inclinación del vehículo (roll alrededor de Z, pitch alrededor de X).
+  _V3 _tilt(_V3 v) {
+    final x1 = v.x * _cr - v.y * _sr;
+    final y1 = v.x * _sr + v.y * _cr;
+    final y2 = y1 * _cp - v.z * _sp;
+    final z2 = y1 * _sp + v.z * _cp;
+
+    return _V3(x1, y2, z2);
+  }
+
+  // Giro de cámara (azimut y elevación), sin traslación.
+  _V3 _rotCam(_V3 q) {
+    final x1 = q.x * _ca + q.z * _sa;
+    final z1 = -q.x * _sa + q.z * _ca;
+    final y2 = q.y * _ce + z1 * _se;
+    final z2 = -q.y * _se + z1 * _ce;
+
+    return _V3(x1, y2, z2);
+  }
+
+  _V3 _cam(_V3 w) => _rotCam(_V3(w.x, w.y - _objY, w.z));
+
+  Offset _proy(_V3 c) {
+    final s = _dist / (_dist + c.z);
+
+    return Offset(_cx + c.x * _k * s, _cy - c.y * _k * s);
+  }
+
+  /// Punto del vehículo → pantalla.
+  Offset _pv(_V3 v) => _proy(_cam(_tilt(v)));
+
+  /// Punto del mundo (sin inclinar) → pantalla.
+  Offset _pw(_V3 w) => _proy(_cam(w));
+
+  double _prof(List<_V3> pts) {
+    var s = 0.0;
+
+    for (final p in pts) {
+      s += _cam(_tilt(p)).z;
+    }
+
+    return s / pts.length;
+  }
+
+  void _pintar(Canvas canvas, _Cara cara) {
+    final c0 = _cam(_tilt(cara.pts[0]));
+    final nc = _rotCam(_tilt(cara.n));
+
+    // Solo se dibujan las caras que miran a la cámara.
+    if (nc.dot(_V3(0, 0, -_dist) - c0) <= 0) return;
+
+    final ruta = Path();
+
+    for (var i = 0; i < cara.pts.length; i++) {
+      final o = _pv(cara.pts[i]);
+
+      if (i == 0) {
+        ruta.moveTo(o.dx, o.dy);
+      } else {
+        ruta.lineTo(o.dx, o.dy);
+      }
+    }
+
+    ruta.close();
+
+    final luz = nc.x * -0.4 + nc.y * 0.65 + nc.z * -0.65;
+    final sombra = 0.58 + 0.42 * math.max(0.0, luz);
+    final relleno = Color.lerp(Colors.black, cara.color, sombra)!;
+
+    canvas.drawPath(ruta, Paint()..color = relleno);
+
+    canvas.drawPath(
+      ruta,
+      Paint()
+        ..color = cara.borde ?? relleno
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = cara.borde != null ? 1.4 : 0.8
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  void _texto(
+    Canvas canvas,
+    String s,
+    Offset o, {
+    double size = 11,
+  }) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: s,
+        style: TextStyle(
+          color: textColor,
+          fontSize: size,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    tp.paint(canvas, o - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  void _chip(
+    Canvas canvas,
+    Offset centro,
+    String texto,
+    Color fondo,
+    Color letra,
+  ) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: texto,
+        style: TextStyle(
+          color: letra,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    final r = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: centro,
+        width: tp.width + 16,
+        height: tp.height + 8,
+      ),
+      const Radius.circular(10),
+    );
+
+    canvas.drawRRect(
+      r.shift(const Offset(0, 1.5)),
+      Paint()..color = Colors.black.withValues(alpha: 0.28),
+    );
+
+    canvas.drawRRect(r, Paint()..color = fondo);
+
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.9)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+
+    tp.paint(canvas, centro - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  void _raya(Canvas canvas, Offset a, Offset b, Paint p) {
+    final d = b - a;
+    final n = (d.distance / 8).floor();
+
+    if (n < 1) {
+      canvas.drawLine(a, b, p);
+      return;
+    }
+
+    for (var i = 0; i < n; i += 2) {
+      canvas.drawLine(a + d * (i / n), a + d * ((i + 1) / n), p);
+    }
+  }
+
+  // ------------------------------------------------------
+  // PINTADO
+  // ------------------------------------------------------
 
   @override
   void paint(Canvas canvas, Size size) {
+    _preparar(size);
+
     canvas.save();
     canvas.clipRect(Offset.zero & size);
 
-    final suelo = size.height * 0.74;
+    _sol(canvas, size);
+    _dibujarSuelo(canvas);
 
-    final u = lateral
-        ? math.min(size.width / 6.2, suelo / 5.6)
-        : math.min(size.width / 9.6, suelo / 6.0);
+    final ruedas = <_Rueda>[
+      _Rueda(-via / 2, batalla / 2, calzoDI),
+      _Rueda(via / 2, batalla / 2, calzoDD),
+      _Rueda(-via / 2, -batalla / 2, calzoTI),
+      _Rueda(via / 2, -batalla / 2, calzoTD),
+    ];
 
-    final cx = size.width / 2;
-    final t = anim.value;
+    double profRueda(_Rueda r) =>
+        _cam(_tilt(_V3(r.x, 0, r.z))).z;
 
-    // Línea horizontal de referencia (fija)
+    // De lejos a cerca.
+    int lejosACerca(_Rueda a, _Rueda b) =>
+        profRueda(b).compareTo(profRueda(a));
 
-    final ref = Paint()
-      ..color = Colors.white.withValues(alpha: 0.25)
-      ..strokeWidth = 1;
+    // Ruedas del lado que no ve la cámara: van detrás de la carrocería.
+    final lejanas = ruedas.where((r) => r.x * _sa <= 0).toList()
+      ..sort(lejosACerca);
+    final cercanas = ruedas.where((r) => r.x * _sa > 0).toList()
+      ..sort(lejosACerca);
 
-    for (double x = 0; x < size.width; x += 10) {
-      canvas.drawLine(
-        Offset(x, suelo),
-        Offset(x + 5, suelo),
-        ref,
-      );
+    for (final r in lejanas) {
+      for (final c in _carasRueda(r.x, r.z)) {
+        _pintar(canvas, c);
+      }
     }
 
-    if (!lateral) _dibujarSol(canvas, size, u, t);
+    final cuerpo = _carroceria()
+      ..sort((a, b) => _prof(b.pts).compareTo(_prof(a.pts)));
 
-    // Conjunto inclinado: suelo + autocaravana
-
-    canvas.save();
-    canvas.translate(cx, suelo);
-
-    final grados = (angulo * _exag)
-        .clamp(-12.0, 12.0)
-        .toDouble();
-
-    canvas.rotate(grados * math.pi / 180);
-
-    canvas.drawLine(
-      Offset(-size.width, 0),
-      Offset(size.width, 0),
-      Paint()
-        ..color = color
-        ..strokeWidth = 2.5
-        ..strokeCap = StrokeCap.round,
-    );
-
-    if (lateral) {
-      _dibujarTrasera(canvas, u, t);
-    } else {
-      _dibujarPerfil(canvas, u, t);
+    for (final c in cuerpo) {
+      _pintar(canvas, c);
     }
 
-    if (objetivo.abs() > _kTol) {
-      _dibujarFlecha(canvas, u, t);
+    for (final c in _detalles()) {
+      _pintar(canvas, c);
     }
 
-    canvas.restore();
+    _panel(canvas);
+
+    for (final r in cercanas) {
+      for (final c in _carasRueda(r.x, r.z)) {
+        _pintar(canvas, c);
+      }
+    }
+
+    // Calzos y etiquetas
+    final conCalzo = ruedas.where((r) => r.calzo > 0).toList()
+      ..sort(lejosACerca);
+
+    for (final r in conCalzo) {
+      _dibujarCalzo(canvas, r);
+    }
+
+    for (final r in ruedas) {
+      _etiqueta(canvas, r);
+    }
+
     canvas.restore();
   }
 
-  // SOL ANIMADO (no se inclina: es el cielo)
+  // SOL (fijo en el cielo)
 
-  void _dibujarSol(Canvas canvas, Size size, double u, double t) {
-    final c = Offset(size.width * 0.14, size.height * 0.14);
-    final r = 0.5 * u;
+  void _sol(Canvas canvas, Size size) {
+    final t = anim.value;
+    final c = Offset(size.width * 0.12, size.height * 0.11);
+    const r = 13.0;
     final pulso = 0.5 + 0.5 * math.sin(t * 2 * math.pi);
 
     canvas.drawCircle(
@@ -907,162 +1226,163 @@ class _VehiculoPainter extends CustomPainter {
       final a = (i / 8 + t * 0.25) * 2 * math.pi;
       final dir = Offset(math.cos(a), math.sin(a));
 
-      canvas.drawLine(
-        c + dir * (r + 3),
-        c + dir * (r + 3 + 0.4 * u),
-        rayo,
-      );
+      canvas.drawLine(c + dir * (r + 3), c + dir * (r + 12), rayo);
     }
 
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()..color = const Color(0xFFFFD34D),
-    );
+    canvas.drawCircle(c, r, Paint()..color = const Color(0xFFFFD34D));
   }
 
-  // PANEL SOLAR (degradado verde-azul, rejilla blanca y destello)
+  // SUELO, SOMBRA, HORIZONTAL Y FLECHA "FRENTE"
 
-  void _panel(
-    Canvas canvas,
-    Offset tl,
-    Offset tr,
-    Offset br,
-    Offset bl,
-    double u,
-    double t,
-  ) {
-    final ruta = Path()
-      ..moveTo(tl.dx, tl.dy)
-      ..lineTo(tr.dx, tr.dy)
-      ..lineTo(br.dx, br.dy)
-      ..lineTo(bl.dx, bl.dy)
-      ..close();
+  void _dibujarSuelo(Canvas canvas) {
+    final xm = via / 2 + 95;
+    final z0 = _zr - 60;
+    final z1 = _zf + 130;
+
+    Path poligono(List<_V3> pts, Offset Function(_V3) f) {
+      final p = Path();
+
+      for (var i = 0; i < pts.length; i++) {
+        final o = f(pts[i]);
+
+        if (i == 0) {
+          p.moveTo(o.dx, o.dy);
+        } else {
+          p.lineTo(o.dx, o.dy);
+        }
+      }
+
+      return p..close();
+    }
+
+    final esquinas = [
+      _V3(-xm, 0, z0),
+      _V3(xm, 0, z0),
+      _V3(xm, 0, z1),
+      _V3(-xm, 0, z1),
+    ];
+
+    final ruta = poligono(esquinas, _pv);
 
     canvas.drawPath(
       ruta,
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xFF4CAF50), Color(0xFF1E3A8A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ).createShader(Rect.fromPoints(tl, br)),
+      Paint()..color = lineColor.withValues(alpha: 0.10),
     );
 
     final rejilla = Paint()
-      ..color = Colors.white.withValues(alpha: 0.85)
-      ..strokeWidth = 0.03 * u;
+      ..color = lineColor.withValues(alpha: 0.14)
+      ..strokeWidth = 1;
 
-    for (var i = 1; i < 6; i++) {
-      final k = i / 6;
-
+    for (var x = (-xm / 100).ceil() * 100.0; x < xm; x += 100) {
       canvas.drawLine(
-        Offset.lerp(tl, tr, k)!,
-        Offset.lerp(bl, br, k)!,
+        _pv(_V3(x, 0, z0)),
+        _pv(_V3(x, 0, z1)),
         rejilla,
       );
     }
 
-    canvas.drawLine(
-      Offset.lerp(tl, bl, 0.5)!,
-      Offset.lerp(tr, br, 0.5)!,
-      rejilla,
-    );
-
-    final s = t / 0.6;
-
-    if (s <= 1) {
-      canvas.save();
-      canvas.clipPath(ruta);
-
-      final x0 = tl.dx - u + s * ((tr.dx - tl.dx) + 2 * u);
-      final y0 = math.min(tl.dy, tr.dy);
-      final y1 = math.max(bl.dy, br.dy);
-
-      final brillo = Path()
-        ..moveTo(x0, y0)
-        ..lineTo(x0 + 0.35 * u, y0)
-        ..lineTo(x0 - 0.1 * u, y1)
-        ..lineTo(x0 - 0.45 * u, y1)
-        ..close();
-
-      canvas.drawPath(
-        brillo,
-        Paint()..color = Colors.white.withValues(alpha: 0.55),
+    for (var z = (z0 / 100).ceil() * 100.0; z < z1; z += 100) {
+      canvas.drawLine(
+        _pv(_V3(-xm, 0, z)),
+        _pv(_V3(xm, 0, z)),
+        rejilla,
       );
-
-      canvas.restore();
     }
 
+    // Borde del suelo: color según el estado
     canvas.drawPath(
       ruta,
       Paint()
-        ..color = Colors.white
+        ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.06 * u
+        ..strokeWidth = 2.5
         ..strokeJoin = StrokeJoin.round,
+    );
+
+    // Sombra bajo la autocaravana
+    final sombra = poligono([
+      _V3(-_hw - 6, 0, _zr + 15),
+      _V3(_hw + 6, 0, _zr + 15),
+      _V3(_hw + 6, 0, _zf - 5),
+      _V3(-_hw - 6, 0, _zf - 5),
+    ], _pv);
+
+    canvas.drawPath(
+      sombra,
+      Paint()..color = Colors.black.withValues(alpha: 0.22),
+    );
+
+    // Horizontal real (fija)
+    final ref = Paint()
+      ..color = textColor
+      ..strokeWidth = 1.3;
+
+    final mundo = [
+      _V3(-xm, 0, z0),
+      _V3(xm, 0, z0),
+      _V3(xm, 0, z1),
+      _V3(-xm, 0, z1),
+    ];
+
+    for (var i = 0; i < 4; i++) {
+      _raya(canvas, _pw(mundo[i]), _pw(mundo[(i + 1) % 4]), ref);
+    }
+
+    // Flecha "Frente" sobre el suelo
+    final flecha = poligono([
+      _V3(-18, 0, _zf + 50),
+      _V3(18, 0, _zf + 50),
+      _V3(0, 0, _zf + 95),
+    ], _pv);
+
+    canvas.drawPath(
+      flecha,
+      Paint()..color = lineColor.withValues(alpha: 0.7),
+    );
+
+    _texto(canvas, 'Frente', _pv(_V3(0, 0, _zf + 115)));
+  }
+
+  // ------------------------------------------------------
+  // CARROCERÍA (perfil del logo extruido a lo ancho)
+  // ------------------------------------------------------
+
+  // Coordenadas del logo (1024 px) → (z, y) en cm.
+  // Devuelve Offset(z, y).
+  Offset _lg(double x, double y) {
+    final sc = (_zf - _zr) / 866;
+
+    return Offset(
+      _zf - (x - 52) * sc,
+      _suelo + (655 - y) * sc,
     );
   }
 
-  // RUEDA DEL LOGO: aro blanco, anillo negro, llanta blanca y buje negro
+  List<Offset> _perfil() {
+    final pts = <Offset>[_lg(52, 655)];
 
-  void _rueda(Canvas canvas, Offset c, double u) {
-    canvas.drawCircle(c, 0.52 * u, Paint()..color = _tinta);
-    canvas.drawCircle(c, 0.42 * u, Paint()..color = _blanco);
-    canvas.drawCircle(c, 0.34 * u, Paint()..color = _tinta);
-    canvas.drawCircle(c, 0.25 * u, Paint()..color = _blanco);
-    canvas.drawCircle(c, 0.09 * u, Paint()..color = _tinta);
-  }
+    void l(double x, double y) => pts.add(_lg(x, y));
 
-  // AUTOCARAVANA DE PERFIL (morro a la izquierda)
+    void q(double cx, double cy, double x, double y) {
+      final p0 = pts.last;
+      final c = _lg(cx, cy);
+      final p1 = _lg(x, y);
 
-  void _dibujarPerfil(Canvas canvas, double u, double t) {
-    Offset p(double x, double y) => _o(u, x, y);
+      for (var i = 1; i <= 4; i++) {
+        final t = i / 4;
+        final a = (1 - t) * (1 - t);
+        final b = 2 * (1 - t) * t;
+        final d = t * t;
 
-    RRect rr(
-      double x1,
-      double y1,
-      double x2,
-      double y2,
-      double rad,
-    ) {
-      return RRect.fromRectAndRadius(
-        Rect.fromPoints(p(x1, y1), p(x2, y2)),
-        Radius.circular(rad * u),
-      );
+        pts.add(
+          Offset(
+            a * p0.dx + b * c.dx + d * p1.dx,
+            a * p0.dy + b * c.dy + d * p1.dy,
+          ),
+        );
+      }
     }
 
-    final relleno = Paint()..color = _blanco;
-    final negro = Paint()..color = _tinta;
-    final trazo = _trazo(u);
-
-    // Cofre trasero
-
-    final cofre = rr(912, 480, 966, 615, 0.15);
-    canvas.drawRRect(cofre, relleno);
-    canvas.drawRRect(cofre, trazo);
-
-    // Carrocería con capuchina
-
-    final cuerpo = Path();
-
-    void m(double x, double y) {
-      final o = p(x, y);
-      cuerpo.moveTo(o.dx, o.dy);
-    }
-
-    void l(double x, double y) {
-      final o = p(x, y);
-      cuerpo.lineTo(o.dx, o.dy);
-    }
-
-    void q(double x1, double y1, double x2, double y2) {
-      final a = p(x1, y1);
-      final b = p(x2, y2);
-      cuerpo.quadraticBezierTo(a.dx, a.dy, b.dx, b.dy);
-    }
-
-    m(52, 655);
     l(52, 625);
     q(52, 598, 100, 586);
     l(190, 546);
@@ -1076,260 +1396,548 @@ class _VehiculoPainter extends CustomPainter {
     l(860, 292);
     q(918, 295, 918, 350);
     l(918, 655);
-    cuerpo.close();
 
-    canvas.drawPath(cuerpo, relleno);
-    canvas.drawPath(cuerpo, trazo);
-
-    // Franja gris del techo
-
-    canvas.drawLine(
-      p(400, 358),
-      p(885, 358),
-      Paint()
-        ..color = _gris
-        ..strokeWidth = 0.1 * u
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // Ventana de la capuchina
-
-    canvas.drawRRect(rr(238, 332, 372, 388, 0.22), negro);
-
-    // Cabina: ventana, puerta y tirador
-
-    final ventanaCabina = Path();
-    final v1 = p(215, 572);
-    final v2 = p(298, 468);
-    final v3 = p(352, 462);
-    final v4 = p(352, 572);
-
-    ventanaCabina
-      ..moveTo(v1.dx, v1.dy)
-      ..lineTo(v2.dx, v2.dy)
-      ..lineTo(v3.dx, v3.dy)
-      ..lineTo(v4.dx, v4.dy)
-      ..close();
-
-    canvas.drawPath(ventanaCabina, negro);
-
-    final puerta = Path();
-    final d1 = p(372, 452);
-    final d2 = p(372, 648);
-    final d3 = p(222, 648);
-    final d4 = p(222, 583);
-
-    puerta
-      ..moveTo(d1.dx, d1.dy)
-      ..lineTo(d2.dx, d2.dy)
-      ..lineTo(d3.dx, d3.dy)
-      ..lineTo(d4.dx, d4.dy);
-
-    canvas.drawPath(puerta, trazo);
-    canvas.drawRRect(rr(318, 578, 355, 588, 0.05), negro);
-
-    // Faro delantero
-
-    canvas.drawRRect(rr(58, 600, 108, 613, 0.06), negro);
-
-    // Ventanas de la habitación
-
-    canvas.drawRRect(rr(430, 408, 620, 500, 0.2), negro);
-    canvas.drawRRect(rr(733, 408, 872, 478, 0.2), negro);
-
-    // Puerta trasera
-
-    canvas.drawRRect(rr(815, 560, 895, 650, 0.2), trazo);
-
-    // Caja naranja (booster)
-
-    final caja = rr(620, 520, 735, 600, 0.15);
-
-    canvas.drawRRect(
-      caja,
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xFFFFA63D), Color(0xFFE8590C)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ).createShader(caja.outerRect),
-    );
-
-    canvas.drawRRect(caja, trazo);
-    canvas.drawRRect(rr(645, 600, 662, 612, 0.04), negro);
-    canvas.drawRRect(rr(695, 600, 712, 612, 0.04), negro);
-
-    // Ruedas
-
-    _rueda(canvas, p(185, 700), u);
-    _rueda(canvas, p(738, 700), u);
-
-    // Panel solar sobre soportes
-
-    final pata = Paint()
-      ..color = _gris
-      ..strokeWidth = 0.09 * u
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawLine(p(440, 268), p(440, 288), pata);
-    canvas.drawLine(p(690, 268), p(690, 290), pata);
-
-    _panel(
-      canvas,
-      p(425, 182),
-      p(757, 182),
-      p(700, 268),
-      p(360, 268),
-      u,
-      t,
-    );
+    return pts;
   }
 
-  // AUTOCARAVANA VISTA POR DETRÁS (mismo estilo)
+  List<_Cara> _carroceria() {
+    final p = _perfil();
+    final hw = _hw;
+    final caras = <_Cara>[];
 
-  void _dibujarTrasera(Canvas canvas, double u, double t) {
-    RRect rr(
-      double l,
-      double top,
-      double r,
-      double b,
-      double rad,
-    ) {
-      return RRect.fromLTRBR(
-        l * u,
-        top * u,
-        r * u,
-        b * u,
-        Radius.circular(rad * u),
+    // Orientación del polígono (z, y) para sacar normales exteriores.
+    var area = 0.0;
+
+    for (var i = 0; i < p.length; i++) {
+      final a = p[i];
+      final b = p[(i + 1) % p.length];
+
+      area += a.dx * b.dy - b.dx * a.dy;
+    }
+
+    final ccw = area > 0;
+
+    // Laterales
+    for (final s in const [-1.0, 1.0]) {
+      caras.add(
+        _Cara(
+          [for (final o in p) _V3(s * hw, o.dy, o.dx)],
+          _V3(s, 0, 0),
+          _blanco,
+          borde: _tinta,
+        ),
       );
     }
 
-    final trazo = _trazo(u);
-    final negro = Paint()..color = _tinta;
+    // Techo, frente, trasera y bajos
+    for (var i = 0; i < p.length; i++) {
+      final a = p[i];
+      final b = p[(i + 1) % p.length];
 
-    // Ruedas (por detrás de la carrocería)
+      final dz = b.dx - a.dx;
+      final dy = b.dy - a.dy;
+      final len = math.sqrt(dz * dz + dy * dy);
 
-    for (final x in const [-1.62, 1.62]) {
-      final rueda = rr(x - 0.32, -1.15, x + 0.32, 0, 0.1);
+      if (len < 1e-6) continue;
 
-      canvas.drawRRect(rueda, Paint()..color = _tinta);
-      canvas.drawRRect(
-        rueda,
-        Paint()
-          ..color = _blanco
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.06 * u,
+      var nz = dy / len;
+      var ny = -dz / len;
+
+      if (!ccw) {
+        nz = -nz;
+        ny = -ny;
+      }
+
+      caras.add(
+        _Cara(
+          [
+            _V3(-hw, a.dy, a.dx),
+            _V3(hw, a.dy, a.dx),
+            _V3(hw, b.dy, b.dx),
+            _V3(-hw, b.dy, b.dx),
+          ],
+          _V3(0, ny, nz),
+          _blanco,
+        ),
       );
     }
 
-    // Carrocería
-
-    final cuerpo = rr(-2.15, -4.5, 2.15, -0.85, 0.5);
-
-    canvas.drawRRect(cuerpo, Paint()..color = _blanco);
-    canvas.drawRRect(cuerpo, trazo);
-
-    // Franja gris del techo
-
-    canvas.drawLine(
-      Offset(-1.7 * u, -4.05 * u),
-      Offset(1.7 * u, -4.05 * u),
-      Paint()
-        ..color = _gris
-        ..strokeWidth = 0.1 * u
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // Ventana trasera
-
-    canvas.drawRRect(rr(-1.4, -3.55, 1.4, -2.4, 0.25), negro);
-
-    canvas.drawLine(
-      Offset(0, -3.5 * u),
-      Offset(0, -2.45 * u),
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.35)
-        ..strokeWidth = 0.03 * u,
-    );
-
-    // Pilotos, matrícula y paragolpes
-
-    final piloto = Paint()..color = const Color(0xFFE44E57);
-
-    canvas.drawRRect(rr(-2.0, -2.2, -1.7, -1.2, 0.1), piloto);
-    canvas.drawRRect(rr(1.7, -2.2, 2.0, -1.2, 0.1), piloto);
-
-    canvas.drawRRect(
-      rr(-0.6, -1.75, 0.6, -1.3, 0.08),
-      Paint()..color = _gris,
-    );
-
-    canvas.drawRRect(
-      rr(-2.05, -1.05, 2.05, -0.85, 0.08),
-      Paint()..color = const Color(0xFF8995A5),
-    );
-
-    // Panel solar sobre soportes
-
-    final pata = Paint()
-      ..color = _gris
-      ..strokeWidth = 0.09 * u
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawLine(
-      Offset(-1.2 * u, -4.75 * u),
-      Offset(-1.2 * u, -4.5 * u),
-      pata,
-    );
-
-    canvas.drawLine(
-      Offset(1.2 * u, -4.75 * u),
-      Offset(1.2 * u, -4.5 * u),
-      pata,
-    );
-
-    _panel(
-      canvas,
-      Offset(-1.7 * u, -5.05 * u),
-      Offset(1.7 * u, -5.05 * u),
-      Offset(1.7 * u, -4.75 * u),
-      Offset(-1.7 * u, -4.75 * u),
-      u,
-      t,
-    );
+    return caras;
   }
 
-  // FLECHA ÁMBAR BAJO LAS RUEDAS QUE HAY QUE CALZAR
+  // Ventanas, parabrisas, luces y caja naranja
 
-  void _dibujarFlecha(Canvas canvas, double u, double t) {
-    final x = lateral
-        ? (objetivo > 0 ? 1.62 : -1.62) * u
-        : (objetivo > 0 ? 2.53 : -3.0) * u;
+  List<_Cara> _detalles() {
+    final hw = _hw;
+    final out = <_Cara>[];
 
-    final b =
-        (0.5 + 0.5 * math.sin(t * 4 * math.pi)) * 0.18 * u;
+    double zl(double xl) => _lg(xl, 0).dx;
+    double yl(double ylg) => _lg(0, ylg).dy;
 
-    final flecha = Path()
-      ..moveTo(x, 0.35 * u - b)
-      ..lineTo(x + 0.42 * u, 0.85 * u - b)
-      ..lineTo(x + 0.16 * u, 0.85 * u - b)
-      ..lineTo(x + 0.16 * u, 1.35 * u - b)
-      ..lineTo(x - 0.16 * u, 1.35 * u - b)
-      ..lineTo(x - 0.16 * u, 0.85 * u - b)
-      ..lineTo(x - 0.42 * u, 0.85 * u - b)
+    List<Offset> rect(double x1, double y1, double x2, double y2) =>
+        [Offset(x1, y1), Offset(x2, y1), Offset(x2, y2), Offset(x1, y2)];
+
+    void lateral(List<Offset> pl, Color c) {
+      for (final s in const [-1.0, 1.0]) {
+        out.add(
+          _Cara(
+            [
+              for (final o in pl)
+                _V3(s * (hw + 0.5), yl(o.dy), zl(o.dx)),
+            ],
+            _V3(s, 0, 0),
+            c,
+          ),
+        );
+      }
+    }
+
+    // Franja gris del techo y caja naranja (booster)
+    lateral(rect(400, 352, 885, 364), _gris);
+    lateral(rect(620, 520, 735, 600), const Color(0xFFF08A24));
+
+    // Ventanas
+    lateral(
+      const [
+        Offset(215, 572),
+        Offset(298, 468),
+        Offset(352, 462),
+        Offset(352, 572),
+      ],
+      _tinta,
+    );
+    lateral(rect(238, 332, 372, 388), _tinta);
+    lateral(rect(430, 408, 620, 500), _tinta);
+    lateral(rect(733, 408, 872, 478), _tinta);
+
+    // Puerta de cabina: junta y tirador
+    lateral(rect(370, 455, 374, 648), _tinta);
+    lateral(rect(318, 578, 355, 588), _tinta);
+
+    // Parabrisas (sobre el tramo inclinado)
+    final a = const Offset(190, 546);
+    final b = const Offset(262, 462);
+
+    Offset em(double t) =>
+        Offset(a.dx + (b.dx - a.dx) * t, a.dy + (b.dy - a.dy) * t);
+
+    final p0 = em(0.1);
+    final p1 = em(0.92);
+
+    final dz = zl(b.dx) - zl(a.dx);
+    final dy = yl(b.dy) - yl(a.dy);
+    final len = math.sqrt(dz * dz + dy * dy);
+    final nz = dy / len;
+    final ny = -dz / len;
+
+    final w = hw - 14;
+
+    _V3 pp(double x, Offset o) => _V3(
+          x,
+          yl(o.dy) + ny * 0.6,
+          zl(o.dx) + nz * 0.6,
+        );
+
+    out.add(
+      _Cara(
+        [pp(-w, p0), pp(w, p0), pp(w, p1), pp(-w, p1)],
+        _V3(0, ny, nz),
+        _cristal,
+      ),
+    );
+
+    // Trasera: ventana, pilotos y matrícula
+    final zt = _zr - 0.5;
+    final wt = hw - 28;
+
+    out.add(
+      _Cara(
+        [
+          _V3(-wt, yl(480), zt),
+          _V3(wt, yl(480), zt),
+          _V3(wt, yl(400), zt),
+          _V3(-wt, yl(400), zt),
+        ],
+        const _V3(0, 0, -1),
+        _tinta,
+      ),
+    );
+
+    for (final s in const [-1.0, 1.0]) {
+      out.add(
+        _Cara(
+          [
+            _V3(s * (hw - 16), yl(620), zt),
+            _V3(s * (hw - 4), yl(620), zt),
+            _V3(s * (hw - 4), yl(540), zt),
+            _V3(s * (hw - 16), yl(540), zt),
+          ],
+          const _V3(0, 0, -1),
+          const Color(0xFFE44E57),
+        ),
+      );
+    }
+
+    out.add(
+      _Cara(
+        [
+          _V3(-22, yl(640), zt),
+          _V3(22, yl(640), zt),
+          _V3(22, yl(612), zt),
+          _V3(-22, yl(612), zt),
+        ],
+        const _V3(0, 0, -1),
+        _gris,
+      ),
+    );
+
+    return out;
+  }
+
+  // PANEL SOLAR SOBRE EL TECHO
+
+  void _panel(Canvas canvas) {
+    final yRoof = _lg(0, 284).dy;
+    final yB = yRoof + 14;
+    final yT = yB + 4;
+
+    final zA = _lg(340, 0).dx; // delante
+    final zB = _lg(800, 0).dx; // detrás
+    final xw = _hw - 28;
+
+    // Patas
+    final pata = Paint()
+      ..color = _gris
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+
+    for (final x in [-xw + 12, xw - 12]) {
+      for (final z in [zA - 25, zB + 25]) {
+        canvas.drawLine(
+          _pv(_V3(x, yRoof - 2, z)),
+          _pv(_V3(x, yB, z)),
+          pata,
+        );
+      }
+    }
+
+    // Grosor de la placa
+    const borde = Color(0xFF8995A5);
+
+    final lados = [
+      _Cara(
+        [
+          _V3(xw, yB, zA),
+          _V3(xw, yB, zB),
+          _V3(xw, yT, zB),
+          _V3(xw, yT, zA),
+        ],
+        const _V3(1, 0, 0),
+        _gris,
+        borde: borde,
+      ),
+      _Cara(
+        [
+          _V3(-xw, yB, zA),
+          _V3(-xw, yB, zB),
+          _V3(-xw, yT, zB),
+          _V3(-xw, yT, zA),
+        ],
+        const _V3(-1, 0, 0),
+        _gris,
+        borde: borde,
+      ),
+      _Cara(
+        [
+          _V3(-xw, yB, zA),
+          _V3(xw, yB, zA),
+          _V3(xw, yT, zA),
+          _V3(-xw, yT, zA),
+        ],
+        const _V3(0, 0, 1),
+        _gris,
+        borde: borde,
+      ),
+      _Cara(
+        [
+          _V3(-xw, yB, zB),
+          _V3(xw, yB, zB),
+          _V3(xw, yT, zB),
+          _V3(-xw, yT, zB),
+        ],
+        const _V3(0, 0, -1),
+        _gris,
+        borde: borde,
+      ),
+    ];
+
+    for (final c in lados) {
+      _pintar(canvas, c);
+    }
+
+    // Cara superior: degradado verde-azul, rejilla y destello
+    final c1 = _pv(_V3(-xw, yT, zA));
+    final c2 = _pv(_V3(xw, yT, zA));
+    final c3 = _pv(_V3(xw, yT, zB));
+    final c4 = _pv(_V3(-xw, yT, zB));
+
+    final ruta = Path()
+      ..moveTo(c1.dx, c1.dy)
+      ..lineTo(c2.dx, c2.dy)
+      ..lineTo(c3.dx, c3.dy)
+      ..lineTo(c4.dx, c4.dy)
       ..close();
+
+    final caja = ruta.getBounds();
 
     canvas.drawPath(
-      flecha,
-      Paint()..color = Colors.amber.shade600,
+      ruta,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFF4CAF50), Color(0xFF1E3A8A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(caja),
     );
+
+    final rejilla = Paint()
+      ..color = Colors.white.withValues(alpha: 0.8)
+      ..strokeWidth = 1;
+
+    for (var i = 1; i < 3; i++) {
+      final x = -xw + 2 * xw * i / 3;
+
+      canvas.drawLine(
+        _pv(_V3(x, yT, zA)),
+        _pv(_V3(x, yT, zB)),
+        rejilla,
+      );
+    }
+
+    for (var j = 1; j < 6; j++) {
+      final z = zA + (zB - zA) * j / 6;
+
+      canvas.drawLine(
+        _pv(_V3(-xw, yT, z)),
+        _pv(_V3(xw, yT, z)),
+        rejilla,
+      );
+    }
+
+    final s = anim.value / 0.6;
+
+    if (s <= 1) {
+      canvas.save();
+      canvas.clipPath(ruta);
+
+      final x0 = caja.left - 20 + s * (caja.width + 40);
+
+      final brillo = Path()
+        ..moveTo(x0, caja.top)
+        ..lineTo(x0 + 14, caja.top)
+        ..lineTo(x0 - 4, caja.bottom)
+        ..lineTo(x0 - 18, caja.bottom)
+        ..close();
+
+      canvas.drawPath(
+        brillo,
+        Paint()..color = Colors.white.withValues(alpha: 0.5),
+      );
+
+      canvas.restore();
+    }
+
+    canvas.drawPath(
+      ruta,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  // ------------------------------------------------------
+  // RUEDAS
+  // ------------------------------------------------------
+
+  List<_Cara> _carasRueda(double xc, double zc) {
+    const n = 18;
+    final caras = <_Cara>[];
+
+    _V3 pt(double x, double ang, double r) => _V3(
+          x,
+          _radio + r * math.cos(ang),
+          zc + r * math.sin(ang),
+        );
+
+    // Banda de rodadura
+    for (var i = 0; i < n; i++) {
+      final a0 = i / n * 2 * math.pi;
+      final a1 = (i + 1) / n * 2 * math.pi;
+      final am = (a0 + a1) / 2;
+
+      caras.add(
+        _Cara(
+          [
+            pt(xc - _ancho / 2, a0, _radio),
+            pt(xc + _ancho / 2, a0, _radio),
+            pt(xc + _ancho / 2, a1, _radio),
+            pt(xc - _ancho / 2, a1, _radio),
+          ],
+          _V3(0, math.cos(am), math.sin(am)),
+          _tinta,
+        ),
+      );
+    }
+
+    // Laterales: neumático, llanta blanca y buje negro (como el logo)
+    for (final s in const [-1.0, 1.0]) {
+      final x = xc + s * _ancho / 2;
+      final nrm = _V3(s, 0, 0);
+
+      List<_V3> disco(double r, double dx) => [
+            for (var i = 0; i < n; i++)
+              pt(x + s * dx, i / n * 2 * math.pi, r),
+          ];
+
+      caras.add(_Cara(disco(_radio, 0), nrm, _tinta));
+      caras.add(_Cara(disco(_radio * 0.64, 0.3), nrm, _blanco));
+      caras.add(_Cara(disco(_radio * 0.22, 0.6), nrm, _tinta));
+    }
+
+    return caras;
+  }
+
+  // ------------------------------------------------------
+  // CALZOS
+  // ------------------------------------------------------
+
+  // Altura visual (exagerada) del calzo dibujado.
+  static double _hVis(double cm) =>
+      (cm * 1.8).clamp(10.0, 34.0).toDouble();
+
+  // Distancia desde el eje de la rueda hasta el lado alto del calzo.
+  static double _dzAlto(double hv) =>
+      math.min(_radio - 2, math.sqrt(2 * _radio * hv - hv * hv));
+
+  void _dibujarCalzo(Canvas canvas, _Rueda r) {
+    final hv = _hVis(r.calzo);
+    final zA = r.z + _dzAlto(hv);
+    final largo = hv * 3.6;
+    final zB = zA + largo;
+    final x0 = r.x - 15;
+    final x1 = r.x + 15;
+    final nl = math.sqrt(largo * largo + hv * hv);
+
+    const ambar = Color(0xFFFBBF24);
+    const oscuro = Color(0xFFB45309);
+
+    final caras = [
+      // Rampa
+      _Cara(
+        [
+          _V3(x0, 0, zB),
+          _V3(x1, 0, zB),
+          _V3(x1, hv, zA),
+          _V3(x0, hv, zA),
+        ],
+        _V3(0, largo / nl, hv / nl),
+        ambar,
+        borde: oscuro,
+      ),
+      // Costados
+      _Cara(
+        [_V3(x0, 0, zB), _V3(x0, 0, zA), _V3(x0, hv, zA)],
+        const _V3(-1, 0, 0),
+        ambar,
+        borde: oscuro,
+      ),
+      _Cara(
+        [_V3(x1, 0, zB), _V3(x1, 0, zA), _V3(x1, hv, zA)],
+        const _V3(1, 0, 0),
+        ambar,
+        borde: oscuro,
+      ),
+      // Pared alta, junto a la rueda
+      _Cara(
+        [
+          _V3(x0, 0, zA),
+          _V3(x1, 0, zA),
+          _V3(x1, hv, zA),
+          _V3(x0, hv, zA),
+        ],
+        const _V3(0, 0, -1),
+        ambar,
+        borde: oscuro,
+      ),
+    ];
+
+    for (final c in caras) {
+      _pintar(canvas, c);
+    }
+
+    // Estrías antideslizantes
+    final raya = Paint()
+      ..color = oscuro
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+
+    for (final t in const [0.2, 0.4, 0.6, 0.8]) {
+      final z = zA + largo * t;
+      final y = hv * (1 - t);
+
+      canvas.drawLine(
+        _pv(_V3(x0 + 3, y, z)),
+        _pv(_V3(x1 - 3, y, z)),
+        raya,
+      );
+    }
+  }
+
+  void _etiqueta(Canvas canvas, _Rueda r) {
+    final lado = r.x >= 0 ? 1.0 : -1.0;
+
+    if (r.calzo > 0) {
+      final hv = _hVis(r.calzo);
+      final zA = r.z + _dzAlto(hv);
+      final zc = zA + hv * 1.5;
+
+      final p = _pv(_V3(r.x + lado * 4, hv + 26, zc));
+
+      canvas.drawLine(
+        p,
+        _pv(_V3(r.x, hv * 0.55, zc)),
+        Paint()
+          ..color = _tinta
+          ..strokeWidth = 1.3,
+      );
+
+      _chip(
+        canvas,
+        p,
+        '${math.max(1, r.calzo.round())} cm',
+        Colors.amber.shade600,
+        _tinta,
+      );
+    } else {
+      final p = _pv(_V3(r.x + lado * 16, 2 * _radio + 14, r.z));
+
+      _chip(canvas, p, '0 cm', Colors.green.shade600, Colors.white);
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _VehiculoPainter old) {
-    return old.angulo != angulo ||
-        old.objetivo != objetivo ||
-        old.color != color ||
-        old.lateral != lateral;
+  bool shouldRepaint(covariant _Vehiculo3DPainter old) {
+    return old.roll != roll ||
+        old.pitch != pitch ||
+        old.via != via ||
+        old.batalla != batalla ||
+        old.calzoDI != calzoDI ||
+        old.calzoDD != calzoDD ||
+        old.calzoTI != calzoTI ||
+        old.calzoTD != calzoTD ||
+        old.azim != azim ||
+        old.color != color;
   }
 }
