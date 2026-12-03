@@ -1033,7 +1033,7 @@ class _Vehiculo3DPainter extends CustomPainter {
     ruta.close();
 
     final luz = nc.x * -0.4 + nc.y * 0.65 + nc.z * -0.65;
-    final sombra = 0.58 + 0.42 * math.max(0.0, luz);
+    final sombra = 0.68 + 0.32 * math.max(0.0, luz);
     final relleno = Color.lerp(Colors.black, cara.color, sombra)!;
 
     canvas.drawPath(ruta, Paint()..color = relleno);
@@ -1402,43 +1402,36 @@ class _Vehiculo3DPainter extends CustomPainter {
 
   List<_Cara> _carroceria() {
     final p = _perfil();
+    final n = p.length;
     final hw = _hw;
+    const r = 12.0;
     final caras = <_Cara>[];
 
-    // Orientación del polígono (z, y) para sacar normales exteriores.
     var area = 0.0;
 
-    for (var i = 0; i < p.length; i++) {
+    for (var i = 0; i < n; i++) {
       final a = p[i];
-      final b = p[(i + 1) % p.length];
+      final b = p[(i + 1) % n];
 
       area += a.dx * b.dy - b.dx * a.dy;
     }
 
     final ccw = area > 0;
 
-    // Laterales
-    for (final s in const [-1.0, 1.0]) {
-      caras.add(
-        _Cara(
-          [for (final o in p) _V3(s * hw, o.dy, o.dx)],
-          _V3(s, 0, 0),
-          _blanco,
-          borde: _tinta,
-        ),
-      );
-    }
+    // Normal exterior de cada arista: Offset(nz, ny)
+    final en = <Offset>[];
 
-    // Techo, frente, trasera y bajos
-    for (var i = 0; i < p.length; i++) {
+    for (var i = 0; i < n; i++) {
       final a = p[i];
-      final b = p[(i + 1) % p.length];
-
+      final b = p[(i + 1) % n];
       final dz = b.dx - a.dx;
       final dy = b.dy - a.dy;
       final len = math.sqrt(dz * dz + dy * dy);
 
-      if (len < 1e-6) continue;
+      if (len < 1e-6) {
+        en.add(const Offset(0, 1));
+        continue;
+      }
 
       var nz = dy / len;
       var ny = -dz / len;
@@ -1448,21 +1441,131 @@ class _Vehiculo3DPainter extends CustomPainter {
         ny = -ny;
       }
 
+      en.add(Offset(nz, ny));
+    }
+
+    // Normal y radio de redondeo en cada vértice
+    // (sin redondeo en los bajos).
+    final vn = <Offset>[];
+    final rad = <double>[];
+
+    for (var i = 0; i < n; i++) {
+      final a = en[(i - 1 + n) % n];
+      final b = en[i];
+      final sum = a + b;
+      final len = sum.distance;
+      final v = len < 1e-6 ? b : sum / len;
+
+      vn.add(v);
+      rad.add(r * (v.dy + 0.7).clamp(0.0, 1.0).toDouble());
+    }
+
+    const ang = [0.0, 0.5236, 1.0472, 1.5708];
+
+    _V3 pt(int i, double th, double s) {
+      final k = i % n;
+      final inw = rad[k] * (1 - math.cos(th));
+
+      return _V3(
+        s * (hw - rad[k] + rad[k] * math.sin(th)),
+        p[k].dy - vn[k].dy * inw,
+        p[k].dx - vn[k].dx * inw,
+      );
+    }
+
+    // Laterales planos (perfil recogido por el redondeo)
+    for (final s in const [-1.0, 1.0]) {
       caras.add(
         _Cara(
-          [
-            _V3(-hw, a.dy, a.dx),
-            _V3(hw, a.dy, a.dx),
-            _V3(hw, b.dy, b.dx),
-            _V3(-hw, b.dy, b.dx),
-          ],
-          _V3(0, ny, nz),
+          [for (var i = 0; i < n; i++) pt(i, ang[3], s)],
+          _V3(s, 0, 0),
           _blanco,
+          borde: const Color(0xFF9AA5B1),
         ),
       );
     }
 
+    for (var i = 0; i < n; i++) {
+      final e = en[i];
+
+      // Franja central (techo, frente, trasera, bajos)
+      caras.add(
+        _Cara(
+          [
+            pt(i, 0, -1),
+            pt(i, 0, 1),
+            pt(i + 1, 0, 1),
+            pt(i + 1, 0, -1),
+          ],
+          _V3(0, e.dy, e.dx),
+          _blanco,
+        ),
+      );
+
+      // Aristas redondeadas
+      for (final s in const [-1.0, 1.0]) {
+        for (var k = 0; k < 3; k++) {
+          final m = (ang[k] + ang[k + 1]) / 2;
+
+          caras.add(
+            _Cara(
+              [
+                pt(i, ang[k], s),
+                pt(i, ang[k + 1], s),
+                pt(i + 1, ang[k + 1], s),
+                pt(i + 1, ang[k], s),
+              ],
+              _V3(
+                s * math.sin(m),
+                e.dy * math.cos(m),
+                e.dx * math.cos(m),
+              ),
+              _blanco,
+            ),
+          );
+        }
+      }
+    }
+
     return caras;
+  }
+
+  List<_Cara> _caja(
+    double x0,
+    double x1,
+    double y0,
+    double y1,
+    double z0,
+    double z1,
+    Color c,
+  ) {
+    return [
+      _Cara(
+        [_V3(x1, y0, z0), _V3(x1, y0, z1), _V3(x1, y1, z1), _V3(x1, y1, z0)],
+        const _V3(1, 0, 0),
+        c,
+      ),
+      _Cara(
+        [_V3(x0, y0, z0), _V3(x0, y0, z1), _V3(x0, y1, z1), _V3(x0, y1, z0)],
+        const _V3(-1, 0, 0),
+        c,
+      ),
+      _Cara(
+        [_V3(x0, y1, z0), _V3(x1, y1, z0), _V3(x1, y1, z1), _V3(x0, y1, z1)],
+        const _V3(0, 1, 0),
+        c,
+      ),
+      _Cara(
+        [_V3(x0, y0, z1), _V3(x1, y0, z1), _V3(x1, y1, z1), _V3(x0, y1, z1)],
+        const _V3(0, 0, 1),
+        c,
+      ),
+      _Cara(
+        [_V3(x0, y0, z0), _V3(x1, y0, z0), _V3(x1, y1, z0), _V3(x0, y1, z0)],
+        const _V3(0, 0, -1),
+        c,
+      ),
+    ];
   }
 
   // Ventanas, parabrisas, luces y caja naranja
@@ -1491,6 +1594,9 @@ class _Vehiculo3DPainter extends CustomPainter {
         );
       }
     }
+
+    // Zócalo gris inferior
+    lateral(rect(110, 612, 900, 655), const Color(0xFFB4BCC7));
 
     // Pasos de rueda oscuros en los laterales
     for (final zc in [batalla / 2, -batalla / 2]) {
@@ -1524,11 +1630,19 @@ class _Vehiculo3DPainter extends CustomPainter {
         Offset(352, 462),
         Offset(352, 572),
       ],
-      _tinta,
+      const Color(0xFF0F1B2D),
     );
-    lateral(rect(238, 332, 372, 388), _tinta);
-    lateral(rect(430, 408, 620, 500), _tinta);
-    lateral(rect(733, 408, 872, 478), _tinta);
+    const marco = Color(0xFFB4BCC6);
+    const vidrio = Color(0xFF0F1B2D);
+
+    void ventana(double x1, double y1, double x2, double y2) {
+      lateral(rect(x1 - 6, y1 - 7, x2 + 6, y2 + 7), marco);
+      lateral(rect(x1, y1, x2, y2), vidrio);
+    }
+
+    ventana(238, 332, 372, 388);
+    ventana(430, 408, 620, 500);
+    ventana(733, 408, 872, 478);
 
     // Puerta de cabina: junta y tirador
     lateral(rect(370, 455, 374, 648), _tinta);
@@ -1541,14 +1655,27 @@ class _Vehiculo3DPainter extends CustomPainter {
     // Faros y parrilla delanteros
     final zfr = _zf + 0.5;
 
+    out.add(
+      _Cara(
+        [
+          _V3(-(hw - 10), yl(655), zfr),
+          _V3(hw - 10, yl(655), zfr),
+          _V3(hw - 10, yl(641), zfr),
+          _V3(-(hw - 10), yl(641), zfr),
+        ],
+        const _V3(0, 0, 1),
+        const Color(0xFF374151),
+      ),
+    );
+
     for (final s in const [-1.0, 1.0]) {
       out.add(
         _Cara(
           [
-            _V3(s * (hw - 8), yl(648), zfr),
-            _V3(s * (hw - 36), yl(648), zfr),
-            _V3(s * (hw - 36), yl(628), zfr),
-            _V3(s * (hw - 8), yl(628), zfr),
+            _V3(s * (hw - 8), yl(638), zfr),
+            _V3(s * (hw - 36), yl(638), zfr),
+            _V3(s * (hw - 36), yl(626), zfr),
+            _V3(s * (hw - 8), yl(626), zfr),
           ],
           const _V3(0, 0, 1),
           const Color(0xFFFDE68A),
@@ -1559,10 +1686,10 @@ class _Vehiculo3DPainter extends CustomPainter {
     out.add(
       _Cara(
         [
-          _V3(-(hw - 42), yl(648), zfr),
-          _V3(hw - 42, yl(648), zfr),
-          _V3(hw - 42, yl(628), zfr),
-          _V3(-(hw - 42), yl(628), zfr),
+          _V3(-(hw - 42), yl(638), zfr),
+          _V3(hw - 42, yl(638), zfr),
+          _V3(hw - 42, yl(626), zfr),
+          _V3(-(hw - 42), yl(626), zfr),
         ],
         const _V3(0, 0, 1),
         _tinta,
@@ -1622,10 +1749,10 @@ class _Vehiculo3DPainter extends CustomPainter {
       out.add(
         _Cara(
           [
-            _V3(s * (hw - 16), yl(620), zt),
-            _V3(s * (hw - 4), yl(620), zt),
-            _V3(s * (hw - 4), yl(540), zt),
-            _V3(s * (hw - 16), yl(540), zt),
+            _V3(s * (hw - 22), yl(620), zt),
+            _V3(s * (hw - 12), yl(620), zt),
+            _V3(s * (hw - 12), yl(540), zt),
+            _V3(s * (hw - 22), yl(540), zt),
           ],
           const _V3(0, 0, -1),
           const Color(0xFFE44E57),
@@ -1646,6 +1773,48 @@ class _Vehiculo3DPainter extends CustomPainter {
       ),
     );
 
+    out.add(
+      _Cara(
+        [
+          _V3(-(hw - 10), yl(655), zt),
+          _V3(hw - 10, yl(655), zt),
+          _V3(hw - 10, yl(641), zt),
+          _V3(-(hw - 10), yl(641), zt),
+        ],
+        const _V3(0, 0, -1),
+        const Color(0xFF374151),
+      ),
+    );
+
+    // Espejo retrovisor del lado más cercano a la cámara
+    if (_sa.abs() > 0.05) {
+      final s = _sa > 0 ? 1.0 : -1.0;
+      final zm = zl(215);
+
+      out.addAll(
+        _caja(
+          math.min(s * (hw + 4), s * (hw + 14)),
+          math.max(s * (hw + 4), s * (hw + 14)),
+          yl(560),
+          yl(515),
+          zm - 7,
+          zm + 5,
+          const Color(0xFF1F2937),
+        ),
+      );
+      out.addAll(
+        _caja(
+          math.min(s * hw, s * (hw + 4)),
+          math.max(s * hw, s * (hw + 4)),
+          yl(540),
+          yl(534),
+          zm - 4,
+          zm + 2,
+          const Color(0xFF1F2937),
+        ),
+      );
+    }
+
     return out;
   }
 
@@ -1653,8 +1822,8 @@ class _Vehiculo3DPainter extends CustomPainter {
 
   void _panel(Canvas canvas) {
     final yRoof = _lg(0, 284).dy;
-    final yBf = yRoof + 12; // borde delantero (bajo)
-    final yBr = yRoof + 60; // borde trasero (alto)
+    final yBf = yRoof + 9; // borde delantero
+    final yBr = yBf; // panel plano: mismo alto delante y detrás
     const g = 4.0;
 
     final zA = _lg(340, 0).dx; // delante
@@ -1980,7 +2149,7 @@ class _Vehiculo3DPainter extends CustomPainter {
         _tinta,
       );
     } else {
-      final p = _pv(_V3(r.x + lado * 16, 2 * _radio + 14, r.z));
+      final p = _pv(_V3(r.x + lado * 62, 20, r.z));
 
       _chip(canvas, p, '0 cm', Colors.green.shade600, Colors.white);
     }
