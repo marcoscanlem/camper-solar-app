@@ -1492,6 +1492,26 @@ class _Vehiculo3DPainter extends CustomPainter {
       }
     }
 
+    // Pasos de rueda oscuros en los laterales
+    for (final zc in [batalla / 2, -batalla / 2]) {
+      for (final s in const [-1.0, 1.0]) {
+        out.add(
+          _Cara(
+            [
+              for (var i = 0; i <= 12; i++)
+                _V3(
+                  s * (hw + 0.4),
+                  math.max(_suelo, _radio + 46 * math.sin(i / 12 * math.pi)),
+                  zc + 46 * math.cos(i / 12 * math.pi),
+                ),
+            ],
+            _V3(s, 0, 0),
+            const Color(0xFF1F2937),
+          ),
+        );
+      }
+    }
+
     // Franja gris del techo y caja naranja (booster)
     lateral(rect(400, 352, 885, 364), _gris);
     lateral(rect(620, 520, 735, 600), const Color(0xFFF08A24));
@@ -1513,6 +1533,41 @@ class _Vehiculo3DPainter extends CustomPainter {
     // Puerta de cabina: junta y tirador
     lateral(rect(370, 455, 374, 648), _tinta);
     lateral(rect(318, 578, 355, 588), _tinta);
+
+    // Franjas grises inferiores (entre ruedas y tras la trasera)
+    lateral(rect(390, 628, 672, 636), const Color(0xFF8995A5));
+    lateral(rect(805, 628, 918, 636), const Color(0xFF8995A5));
+
+    // Faros y parrilla delanteros
+    final zfr = _zf + 0.5;
+
+    for (final s in const [-1.0, 1.0]) {
+      out.add(
+        _Cara(
+          [
+            _V3(s * (hw - 8), yl(648), zfr),
+            _V3(s * (hw - 36), yl(648), zfr),
+            _V3(s * (hw - 36), yl(628), zfr),
+            _V3(s * (hw - 8), yl(628), zfr),
+          ],
+          const _V3(0, 0, 1),
+          const Color(0xFFFDE68A),
+        ),
+      );
+    }
+
+    out.add(
+      _Cara(
+        [
+          _V3(-(hw - 42), yl(648), zfr),
+          _V3(hw - 42, yl(648), zfr),
+          _V3(hw - 42, yl(628), zfr),
+          _V3(-(hw - 42), yl(628), zfr),
+        ],
+        const _V3(0, 0, 1),
+        _tinta,
+      ),
+    );
 
     // Parabrisas (sobre el tramo inclinado)
     final a = const Offset(190, 546);
@@ -1594,16 +1649,19 @@ class _Vehiculo3DPainter extends CustomPainter {
     return out;
   }
 
-  // PANEL SOLAR SOBRE EL TECHO
+  // PANEL SOLAR INCLINADO SOBRE EL TECHO (como el del logo)
 
   void _panel(Canvas canvas) {
     final yRoof = _lg(0, 284).dy;
-    final yB = yRoof + 14;
-    final yT = yB + 4;
+    final yBf = yRoof + 12; // borde delantero (bajo)
+    final yBr = yRoof + 60; // borde trasero (alto)
+    const g = 4.0;
 
     final zA = _lg(340, 0).dx; // delante
     final zB = _lg(800, 0).dx; // detrás
     final xw = _hw - 28;
+
+    double yAt(double z) => yBf + (yBr - yBf) * (zA - z) / (zA - zB);
 
     // Patas
     final pata = Paint()
@@ -1615,22 +1673,21 @@ class _Vehiculo3DPainter extends CustomPainter {
       for (final z in [zA - 25, zB + 25]) {
         canvas.drawLine(
           _pv(_V3(x, yRoof - 2, z)),
-          _pv(_V3(x, yB, z)),
+          _pv(_V3(x, yAt(z), z)),
           pata,
         );
       }
     }
 
-    // Grosor de la placa
     const borde = Color(0xFF8995A5);
 
     final lados = [
       _Cara(
         [
-          _V3(xw, yB, zA),
-          _V3(xw, yB, zB),
-          _V3(xw, yT, zB),
-          _V3(xw, yT, zA),
+          _V3(xw, yBf, zA),
+          _V3(xw, yBr, zB),
+          _V3(xw, yBr + g, zB),
+          _V3(xw, yBf + g, zA),
         ],
         const _V3(1, 0, 0),
         _gris,
@@ -1638,10 +1695,10 @@ class _Vehiculo3DPainter extends CustomPainter {
       ),
       _Cara(
         [
-          _V3(-xw, yB, zA),
-          _V3(-xw, yB, zB),
-          _V3(-xw, yT, zB),
-          _V3(-xw, yT, zA),
+          _V3(-xw, yBf, zA),
+          _V3(-xw, yBr, zB),
+          _V3(-xw, yBr + g, zB),
+          _V3(-xw, yBf + g, zA),
         ],
         const _V3(-1, 0, 0),
         _gris,
@@ -1649,10 +1706,10 @@ class _Vehiculo3DPainter extends CustomPainter {
       ),
       _Cara(
         [
-          _V3(-xw, yB, zA),
-          _V3(xw, yB, zA),
-          _V3(xw, yT, zA),
-          _V3(-xw, yT, zA),
+          _V3(-xw, yBf, zA),
+          _V3(xw, yBf, zA),
+          _V3(xw, yBf + g, zA),
+          _V3(-xw, yBf + g, zA),
         ],
         const _V3(0, 0, 1),
         _gris,
@@ -1660,10 +1717,10 @@ class _Vehiculo3DPainter extends CustomPainter {
       ),
       _Cara(
         [
-          _V3(-xw, yB, zB),
-          _V3(xw, yB, zB),
-          _V3(xw, yT, zB),
-          _V3(-xw, yT, zB),
+          _V3(-xw, yBr, zB),
+          _V3(xw, yBr, zB),
+          _V3(xw, yBr + g, zB),
+          _V3(-xw, yBr + g, zB),
         ],
         const _V3(0, 0, -1),
         _gris,
@@ -1675,11 +1732,11 @@ class _Vehiculo3DPainter extends CustomPainter {
       _pintar(canvas, c);
     }
 
-    // Cara superior: degradado verde-azul, rejilla y destello
-    final c1 = _pv(_V3(-xw, yT, zA));
-    final c2 = _pv(_V3(xw, yT, zA));
-    final c3 = _pv(_V3(xw, yT, zB));
-    final c4 = _pv(_V3(-xw, yT, zB));
+    // Cara superior: azul oscuro con rejilla clara
+    final c1 = _pv(_V3(-xw, yBf + g, zA));
+    final c2 = _pv(_V3(xw, yBf + g, zA));
+    final c3 = _pv(_V3(xw, yBr + g, zB));
+    final c4 = _pv(_V3(-xw, yBr + g, zB));
 
     final ruta = Path()
       ..moveTo(c1.dx, c1.dy)
@@ -1694,43 +1751,45 @@ class _Vehiculo3DPainter extends CustomPainter {
       ruta,
       Paint()
         ..shader = const LinearGradient(
-          colors: [Color(0xFF4CAF50), Color(0xFF1E3A8A)],
+          colors: [Color(0xFF3A4D73), Color(0xFF111B33)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ).createShader(caja),
     );
 
     final rejilla = Paint()
-      ..color = Colors.white.withValues(alpha: 0.8)
+      ..color = const Color(0xFFCBD5E1).withValues(alpha: 0.75)
       ..strokeWidth = 1;
 
-    for (var i = 1; i < 3; i++) {
-      final x = -xw + 2 * xw * i / 3;
+    for (var i = 1; i < 4; i++) {
+      final x = -xw + 2 * xw * i / 4;
 
       canvas.drawLine(
-        _pv(_V3(x, yT, zA)),
-        _pv(_V3(x, yT, zB)),
+        _pv(_V3(x, yBf + g, zA)),
+        _pv(_V3(x, yBr + g, zB)),
         rejilla,
       );
     }
 
     for (var j = 1; j < 6; j++) {
-      final z = zA + (zB - zA) * j / 6;
+      final t = j / 6;
+      final z = zA + (zB - zA) * t;
+      final y = yBf + g + (yBr - yBf) * t;
 
       canvas.drawLine(
-        _pv(_V3(-xw, yT, z)),
-        _pv(_V3(xw, yT, z)),
+        _pv(_V3(-xw, y, z)),
+        _pv(_V3(xw, y, z)),
         rejilla,
       );
     }
 
-    final s = anim.value / 0.6;
+    final sg = anim.value / 0.6;
 
-    if (s <= 1) {
+    if (sg <= 1) {
       canvas.save();
       canvas.clipPath(ruta);
 
-      final x0 = caja.left - 20 + s * (caja.width + 40);
+      final x0 = caja.left - 20 + sg * (caja.width + 40);
 
       final brillo = Path()
         ..moveTo(x0, caja.top)
@@ -1741,7 +1800,7 @@ class _Vehiculo3DPainter extends CustomPainter {
 
       canvas.drawPath(
         brillo,
-        Paint()..color = Colors.white.withValues(alpha: 0.5),
+        Paint()..color = Colors.white.withValues(alpha: 0.4),
       );
 
       canvas.restore();
@@ -1750,7 +1809,7 @@ class _Vehiculo3DPainter extends CustomPainter {
     canvas.drawPath(
       ruta,
       Paint()
-        ..color = Colors.white
+        ..color = const Color(0xFFE2E8F0)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
         ..strokeJoin = StrokeJoin.round,
@@ -1802,8 +1861,8 @@ class _Vehiculo3DPainter extends CustomPainter {
           ];
 
       caras.add(_Cara(disco(_radio, 0), nrm, _tinta));
-      caras.add(_Cara(disco(_radio * 0.64, 0.3), nrm, _blanco));
-      caras.add(_Cara(disco(_radio * 0.22, 0.6), nrm, _tinta));
+      caras.add(_Cara(disco(_radio * 0.64, 0.3), nrm, _gris));
+      caras.add(_Cara(disco(_radio * 0.22, 0.6), nrm, const Color(0xFF4B5563)));
     }
 
     return caras;
@@ -1901,13 +1960,13 @@ class _Vehiculo3DPainter extends CustomPainter {
     if (r.calzo > 0) {
       final hv = _hVis(r.calzo);
       final zA = r.z + _dzAlto(hv);
-      final zc = zA + hv * 1.5;
+      final zc = zA + hv * 1.8;
 
-      final p = _pv(_V3(r.x + lado * 4, hv + 26, zc));
+      final p = _pv(_V3(r.x + lado * 50, hv + 66, zc));
 
       canvas.drawLine(
         p,
-        _pv(_V3(r.x, hv * 0.55, zc)),
+        _pv(_V3(r.x + lado * 8, hv * 0.5, zc)),
         Paint()
           ..color = _tinta
           ..strokeWidth = 1.3,
