@@ -1647,10 +1647,10 @@ class CamperVanPainter extends CustomPainter {
   }
 
   void _drawFlows(Canvas canvas) {
-    // Panel -> booster
+    // Panel solar -> batería (directo, sin pasar por el booster)
     _flowLine(
       canvas,
-      const [Offset(255, 84), Offset(255, 158)],
+      const [Offset(236, 84), Offset(236, 258)],
       kGreen,
       solarOn,
     );
@@ -1663,17 +1663,17 @@ class CamperVanPainter extends CustomPainter {
       shoreOn,
     );
 
-    // Booster -> batería
+    // Booster (cargador 12/12 del alternador) -> batería
     _flowLine(
       canvas,
       const [
         Offset(255, 184),
-        Offset(255, 192),
-        Offset(215, 192),
-        Offset(215, 258)
+        Offset(255, 196),
+        Offset(245, 196),
+        Offset(245, 258)
       ],
       kGreen,
-      solarOn || boosterOn || shoreOn,
+      boosterOn,
     );
 
     // Batería -> consumo
