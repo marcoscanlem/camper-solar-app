@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// INCLINÓMETRO CAMPER SOLAR PRO
 /// Móvil colocado plano, con la parte superior apuntando al frente.
@@ -45,6 +46,8 @@ class _InclinometroPageState extends State<InclinometroPage>
   @override
   void initState() {
     super.initState();
+
+    _cargarCalibracion();
 
     _anim = AnimationController(
       vsync: this,
@@ -148,11 +151,41 @@ class _InclinometroPageState extends State<InclinometroPage>
     return partes.join('\n');
   }
 
+  // ------------------------------------------------------
+  // Calibración guardada en el móvil
+  // ------------------------------------------------------
+
+  Future<void> _cargarCalibracion() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final r = prefs.getDouble('incl_roll_off');
+      final p = prefs.getDouble('incl_pitch_off');
+
+      if (!mounted) return;
+
+      if (r != null && p != null) {
+        setState(() {
+          _rollOff = r;
+          _pitchOff = p;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _guardarCalibracion() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble('incl_roll_off', _rollOff);
+      await prefs.setDouble('incl_pitch_off', _pitchOff);
+    } catch (_) {}
+  }
+
   void _calibrar() {
     setState(() {
       _rollOff = _roll;
       _pitchOff = _pitch;
     });
+    _guardarCalibracion();
   }
 
   void _quitarCalibracion() {
@@ -160,6 +193,7 @@ class _InclinometroPageState extends State<InclinometroPage>
       _rollOff = 0;
       _pitchOff = 0;
     });
+    _guardarCalibracion();
   }
 
   @override
@@ -412,8 +446,9 @@ class _InclinometroPageState extends State<InclinometroPage>
           const SizedBox(height: 6),
 
           Text(
-            'Calibra con el móvil apoyado en una superficie '
-            'plana conocida. Se considera nivelada con una '
+            'Calibra con el móvil en su soporte y la autocaravana '
+            'perfectamente nivelada. La calibración se guarda aunque '
+            'cierres la app. Se considera nivelada con una '
             'tolerancia de ±${_kTol.toStringAsFixed(0)}°.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
