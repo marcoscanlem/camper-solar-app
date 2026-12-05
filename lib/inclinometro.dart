@@ -6,8 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'premium.dart';
+
 /// INCLINÓMETRO CAMPER SOLAR PRO
 /// Móvil colocado plano, con la parte superior apuntando al frente.
+///
+/// GRATIS:  dos relojes (lateral y frontal) + vista 3D inclinada.
+/// PREMIUM: calzos dibujados y centímetros exactos para nivelar.
 
 /// Tolerancia para dar la autocaravana por nivelada (grados).
 const double _kTol = 1.0;
@@ -43,9 +48,15 @@ class _InclinometroPageState extends State<InclinometroPage>
   // Suavizado: cuanto más pequeño, más estable (y más lento) el nivel.
   static const double _suavizado = 0.07;
 
+  void _alCambiarPremium() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+
+    PremiumService.instance.addListener(_alCambiarPremium);
 
     _cargarCalibracion();
 
@@ -81,6 +92,7 @@ class _InclinometroPageState extends State<InclinometroPage>
 
   @override
   void dispose() {
+    PremiumService.instance.removeListener(_alCambiarPremium);
     _sub?.cancel();
     _anim.dispose();
 
@@ -120,7 +132,17 @@ class _InclinometroPageState extends State<InclinometroPage>
     return Colors.red.shade600;
   }
 
-  String _consejo() {
+  String _detalleRoll() {
+    if (_rollC.abs() <= _kTol) return 'Recto';
+    return _rollC > 0 ? 'Lado derecho bajo' : 'Lado izquierdo bajo';
+  }
+
+  String _detallePitch() {
+    if (_pitchC.abs() <= _kTol) return 'Recto';
+    return _pitchC > 0 ? 'Morro alto' : 'Morro bajo';
+  }
+
+  String _consejo(bool conCm) {
     final lateral = _rollC.abs() > _kTol;
     final frontal = _pitchC.abs() > _kTol;
 
@@ -134,8 +156,10 @@ class _InclinometroPageState extends State<InclinometroPage>
       final lado = _rollC > 0 ? 'derechas' : 'izquierdas';
 
       partes.add(
-        'Calza las ruedas $lado: '
-        '${_calzo(_rollC, _via).round()} cm',
+        conCm
+            ? 'Calza las ruedas $lado: '
+                '${_calzo(_rollC, _via).round()} cm'
+            : 'Calza las ruedas $lado',
       );
     }
 
@@ -143,9 +167,15 @@ class _InclinometroPageState extends State<InclinometroPage>
       final eje = _pitchC > 0 ? 'traseras' : 'delanteras';
 
       partes.add(
-        'Calza las ruedas $eje: '
-        '${_calzo(_pitchC, _batalla).round()} cm',
+        conCm
+            ? 'Calza las ruedas $eje: '
+                '${_calzo(_pitchC, _batalla).round()} cm'
+            : 'Calza las ruedas $eje',
       );
+    }
+
+    if (!conCm) {
+      partes.add('Los centímetros exactos son Premium.');
     }
 
     return partes.join('\n');
@@ -199,6 +229,7 @@ class _InclinometroPageState extends State<InclinometroPage>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final premium = PremiumService.instance.isPremium;
 
     final nivelado =
         _rollC.abs() <= _kTol &&
@@ -217,7 +248,7 @@ class _InclinometroPageState extends State<InclinometroPage>
         actions: [
           if (_estaCalibrado)
             Padding(
-              padding: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.only(right: 4),
               child: Chip(
                 visualDensity: VisualDensity.compact,
                 avatar: Icon(
@@ -228,11 +259,13 @@ class _InclinometroPageState extends State<InclinometroPage>
                 label: const Text('Calibrado'),
               ),
             ),
+          const PremiumButton(),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // ---------- DOS RELOJES: LATERAL Y FRONTAL ----------
           Container(
             padding: const EdgeInsets.symmetric(
               vertical: 18,
@@ -252,22 +285,39 @@ class _InclinometroPageState extends State<InclinometroPage>
                   color: colorEstado,
                 ),
                 const SizedBox(height: 14),
-                SizedBox(
-                  width: 260,
-                  height: 260,
-                  child: CustomPaint(
-                    painter: _NivelPainter(
-                      anim: _anim,
-                      roll: _rollC,
-                      pitch: _pitchC,
-                      color: colorEstado,
-                      lineColor:
-                          cs.onSurface.withValues(alpha: 0.45),
-                      textColor:
-                          cs.onSurface.withValues(alpha: 0.65),
-                      nivelado: nivelado,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _Reloj(
+                        titulo: 'Lateral (Roll)',
+                        pie: _detalleRoll(),
+                        grados: _rollC,
+                        lateral: true,
+                        anim: _anim,
+                        color: _colorPara(_rollC),
+                        lineColor:
+                            cs.onSurface.withValues(alpha: 0.45),
+                        textColor:
+                            cs.onSurface.withValues(alpha: 0.65),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _Reloj(
+                        titulo: 'Frontal (Pitch)',
+                        pie: _detallePitch(),
+                        grados: _pitchC,
+                        lateral: false,
+                        anim: _anim,
+                        color: _colorPara(_pitchC),
+                        lineColor:
+                            cs.onSurface.withValues(alpha: 0.45),
+                        textColor:
+                            cs.onSurface.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -300,7 +350,7 @@ class _InclinometroPageState extends State<InclinometroPage>
             child: Column(
               children: [
                 Text(
-                  'Vista 3D y calzos',
+                  premium ? 'Vista 3D y calzos' : 'Vista 3D',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 GestureDetector(
@@ -325,6 +375,7 @@ class _InclinometroPageState extends State<InclinometroPage>
                         calzoDD: _calzoDel + _calzoDer,
                         calzoTI: _calzoTras + _calzoIzq,
                         calzoTD: _calzoTras + _calzoDer,
+                        mostrarCalzos: premium,
                         azim: _azim,
                         color: colorEstado,
                         lineColor:
@@ -341,6 +392,11 @@ class _InclinometroPageState extends State<InclinometroPage>
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),
+                if (!premium)
+                  const _BandaPremium(
+                    texto: 'Calzos dibujados y centímetros exactos '
+                        'para nivelar cada rueda',
+                  ),
               ],
             ),
           ),
@@ -348,9 +404,12 @@ class _InclinometroPageState extends State<InclinometroPage>
           const SizedBox(height: 6),
 
           Text(
-            'El dibujo exagera la inclinación y el tamaño del calzo; '
-            'los centímetros de cada etiqueta son los reales. '
-            'La línea discontinua es la horizontal.',
+            premium
+                ? 'El dibujo exagera la inclinación y el tamaño del calzo; '
+                    'los centímetros de cada etiqueta son los reales. '
+                    'La línea discontinua es la horizontal.'
+                : 'El dibujo exagera la inclinación. '
+                    'La línea discontinua es la horizontal.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
 
@@ -363,13 +422,10 @@ class _InclinometroPageState extends State<InclinometroPage>
                 child: _TarjetaAngulo(
                   titulo: 'Frontal (Pitch)',
                   grados: _pitchC,
-                  detalle: _pitchC.abs() <= _kTol
-                      ? 'Recto'
-                      : (_pitchC > 0
-                          ? 'Morro alto'
-                          : 'Morro bajo'),
+                  detalle: _detallePitch(),
                   color: _colorPara(_pitchC),
                   calzo: _calzoTras + _calzoDel,
+                  conCm: premium,
                 ),
               ),
               const SizedBox(width: 12),
@@ -377,13 +433,10 @@ class _InclinometroPageState extends State<InclinometroPage>
                 child: _TarjetaAngulo(
                   titulo: 'Lateral (Roll)',
                   grados: _rollC,
-                  detalle: _rollC.abs() <= _kTol
-                      ? 'Recto'
-                      : (_rollC > 0
-                          ? 'Lado derecho bajo'
-                          : 'Lado izquierdo bajo'),
+                  detalle: _detalleRoll(),
                   color: _colorPara(_rollC),
                   calzo: _calzoDer + _calzoIzq,
+                  conCm: premium,
                 ),
               ),
             ],
@@ -416,7 +469,7 @@ class _InclinometroPageState extends State<InclinometroPage>
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    _consejo(),
+                    _consejo(premium),
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
@@ -476,6 +529,56 @@ class _InclinometroPageState extends State<InclinometroPage>
             min: 250,
             max: 500,
             onChanged: (v) => setState(() => _batalla = v),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ======================================================
+// BANDA "FUNCIÓN PREMIUM"
+// ======================================================
+
+class _BandaPremium extends StatelessWidget {
+  const _BandaPremium({required this.texto});
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    const ambar = Color(0xFFFBBF24);
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: ambar.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ambar.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock_outline, color: ambar),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              texto,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: () {
+              requirePremium(context);
+            },
+            child: const Text('Premium'),
           ),
         ],
       ),
@@ -551,7 +654,7 @@ class _EstadoChip extends StatelessWidget {
 }
 
 // ======================================================
-// TARJETA DE ÁNGULO (solo datos; el dibujo es la vista 3D)
+// TARJETA DE ÁNGULO (datos; el dibujo es el reloj y la vista 3D)
 // ======================================================
 
 class _TarjetaAngulo extends StatelessWidget {
@@ -561,6 +664,7 @@ class _TarjetaAngulo extends StatelessWidget {
     required this.detalle,
     required this.color,
     required this.calzo,
+    required this.conCm,
   });
 
   final String titulo;
@@ -568,6 +672,7 @@ class _TarjetaAngulo extends StatelessWidget {
   final String detalle;
   final Color color;
   final double calzo;
+  final bool conCm;
 
   @override
   Widget build(BuildContext context) {
@@ -575,6 +680,10 @@ class _TarjetaAngulo extends StatelessWidget {
 
     final pct =
         math.tan(grados.abs() * math.pi / 180) * 100;
+
+    final textoCalzo = calzo > 0
+        ? (conCm ? 'Calzo: ${calzo.round()} cm' : 'Necesita calzo')
+        : 'Sin calzo';
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
@@ -620,9 +729,7 @@ class _TarjetaAngulo extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            calzo > 0
-                ? 'Calzo: ${calzo.round()} cm'
-                : 'Sin calzo',
+            textoCalzo,
             style: Theme.of(context)
                 .textTheme
                 .titleSmall
@@ -679,14 +786,86 @@ class _Deslizador extends StatelessWidget {
 }
 
 // ======================================================
-// NIVEL CIRCULAR
+// RELOJ DE INCLINACIÓN (lateral = vista trasera, frontal = vista lateral)
 // ======================================================
 
-class _NivelPainter extends CustomPainter {
-  _NivelPainter({
+class _Reloj extends StatelessWidget {
+  const _Reloj({
+    required this.titulo,
+    required this.pie,
+    required this.grados,
+    required this.lateral,
     required this.anim,
-    required this.roll,
-    required this.pitch,
+    required this.color,
+    required this.lineColor,
+    required this.textColor,
+  });
+
+  final String titulo;
+  final String pie;
+  final double grados;
+  final bool lateral;
+  final Animation<double> anim;
+  final Color color;
+  final Color lineColor;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final nivelado = grados.abs() <= _kTol;
+
+    return Column(
+      children: [
+        Text(
+          titulo,
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        const SizedBox(height: 6),
+        AspectRatio(
+          aspectRatio: 1,
+          child: CustomPaint(
+            painter: _RelojPainter(
+              anim: anim,
+              grados: grados,
+              lateral: lateral,
+              color: color,
+              lineColor: lineColor,
+              textColor: textColor,
+              nivelado: nivelado,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${grados.abs().toStringAsFixed(1)}°',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+        Text(
+          pie,
+          style: Theme.of(context).textTheme.bodySmall,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          lateral ? 'Vista trasera' : '← Frente',
+          style: Theme.of(context)
+              .textTheme
+              .labelSmall
+              ?.copyWith(color: textColor),
+        ),
+      ],
+    );
+  }
+}
+
+class _RelojPainter extends CustomPainter {
+  _RelojPainter({
+    required this.anim,
+    required this.grados,
+    required this.lateral,
     required this.color,
     required this.lineColor,
     required this.textColor,
@@ -694,177 +873,356 @@ class _NivelPainter extends CustomPainter {
   }) : super(repaint: anim);
 
   final Animation<double> anim;
-  final double roll;
-  final double pitch;
+  final double grados;
+  final bool lateral;
   final Color color;
   final Color lineColor;
   final Color textColor;
   final bool nivelado;
 
-  // Grados que representa el borde del círculo.
-  // Más grande = la burbuja se mueve menos por cada grado.
-  static const double maxDeg = 12;
+  // La escala cubre ±10°
+  static const double maxDeg = 10;
 
-  void _texto(Canvas canvas, String s, Offset o) {
+  // Grados de dibujo por cada grado real (±10° real = ±45° en el reloj)
+  static const double vis = 4.5;
+
+  static const double _rad = math.pi / 180;
+
+  void _texto(Canvas canvas, String s, Offset o, double size) {
     final tp = TextPainter(
       text: TextSpan(
         text: s,
         style: TextStyle(
           color: textColor,
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
+          fontSize: size,
+          fontWeight: FontWeight.w600,
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
 
-    tp.paint(
-      canvas,
-      o - Offset(tp.width / 2, tp.height / 2),
-    );
+    tp.paint(canvas, o - Offset(tp.width / 2, tp.height / 2));
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final r = size.shortestSide / 2 - 4;
-    final br = r * 0.14;
-    final lim = r - br;
+    final r = size.shortestSide / 2 - 3;
+    final u = r / 76; // unidad de dibujo
+    final rs = r - 9 * u; // radio del arco de escala
     final t = anim.value;
 
+    // Fondo y borde
     canvas.drawCircle(
       c,
       r,
       Paint()..color = lineColor.withValues(alpha: 0.06),
     );
 
-    final borde = Paint()
-      ..color = lineColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-
-    final fino = Paint()
-      ..color = lineColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-
-    canvas.drawCircle(c, r, borde);
-
-    for (final d in const [3.0, 6.0]) {
-      final rr = d / maxDeg * lim;
-
-      canvas.drawCircle(c, rr, fino);
-
-      _texto(
-        canvas,
-        '${d.toInt()}°',
-        Offset(c.dx + rr + 12, c.dy - 9),
-      );
-    }
-
-    canvas.drawLine(
-      Offset(c.dx - r, c.dy),
-      Offset(c.dx + r, c.dy),
-      fino,
-    );
-
-    canvas.drawLine(
-      Offset(c.dx, c.dy - r),
-      Offset(c.dx, c.dy + r),
-      fino,
-    );
-
-    final tri = Path()
-      ..moveTo(c.dx, c.dy - r + 4)
-      ..lineTo(c.dx - 6, c.dy - r + 14)
-      ..lineTo(c.dx + 6, c.dy - r + 14)
-      ..close();
-
-    canvas.drawPath(
-      tri,
-      Paint()..color = lineColor,
-    );
-
-    _texto(
-      canvas,
-      'Frente',
-      Offset(c.dx, c.dy - r + 26),
-    );
-
     canvas.drawCircle(
       c,
-      br + 3,
+      r,
       Paint()
         ..color = nivelado ? color : lineColor
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
 
+    // Ondas cuando está nivelado
     if (nivelado) {
       for (var i = 0; i < 2; i++) {
         final fase = (t + i * 0.5) % 1.0;
 
         canvas.drawCircle(
           c,
-          br + 3 + fase * r * 0.55,
+          r * (0.55 + 0.45 * fase),
           Paint()
-            ..color = color.withValues(
-              alpha: (1 - fase) * 0.45,
-            )
+            ..color = color.withValues(alpha: (1 - fase) * 0.25)
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2,
         );
       }
     }
 
-    var dx = -roll / maxDeg * lim;
-    var dy = -pitch / maxDeg * lim;
+    // Franjas de color de la escala: verde, amarillo y rojo
+    final arco = Rect.fromCircle(center: c, radius: rs);
 
-    final d = math.sqrt(dx * dx + dy * dy);
+    void banda(double hastaDeg, Color col) {
+      final a = hastaDeg * vis * _rad;
 
-    if (d > lim) {
-      dx *= lim / d;
-      dy *= lim / d;
-    }
-
-    final pos = c + Offset(dx, dy);
-
-    if (!nivelado) {
-      final pulso =
-          0.5 + 0.5 * math.sin(4 * math.pi * t);
-
-      canvas.drawCircle(
-        pos,
-        br * 1.5,
+      canvas.drawArc(
+        arco,
+        -math.pi / 2 - a,
+        2 * a,
+        false,
         Paint()
-          ..color = color.withValues(alpha: 0.45)
-          ..maskFilter = MaskFilter.blur(
-            BlurStyle.normal,
-            8 + 8 * pulso,
-          ),
+          ..color = col
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 6 * u,
       );
     }
 
-    canvas.drawCircle(
-      pos,
-      br,
-      Paint()..color = color.withValues(alpha: 0.92),
+    banda(maxDeg, Colors.red.shade600.withValues(alpha: 0.85));
+    banda(3, Colors.amber.shade700);
+    banda(_kTol, Colors.green.shade600);
+
+    // Marcas y números
+    final marca = Paint()
+      ..color = lineColor
+      ..strokeWidth = 1.2;
+
+    for (var d = -10; d <= 10; d++) {
+      final mayor = d % 5 == 0;
+      final a = d * vis * _rad;
+      final dir = Offset(math.sin(a), -math.cos(a));
+
+      canvas.drawLine(
+        c + dir * (rs - 4 * u),
+        c + dir * (rs - (mayor ? 12 : 8) * u),
+        marca,
+      );
+    }
+
+    for (final d in const [-10, -5, 0, 5, 10]) {
+      final a = d * vis * _rad;
+      final dir = Offset(math.sin(a), -math.cos(a));
+
+      _texto(
+        canvas,
+        '${d.abs()}',
+        c + dir * (rs - 22 * u),
+        math.max(8.0, 9 * u),
+      );
+    }
+
+    // Horizontal real (fija), al nivel del suelo del dibujo
+    final suelo = lateral ? 31.0 : 21.0;
+    final ref = Paint()
+      ..color = textColor
+      ..strokeWidth = 1.2;
+    final mitad = 58 * u;
+
+    for (var x = -mitad; x < mitad; x += 8 * u) {
+      canvas.drawLine(
+        Offset(c.dx + x, c.dy + suelo * u),
+        Offset(c.dx + math.min(x + 4 * u, mitad), c.dy + suelo * u),
+        ref,
+      );
+    }
+
+    // Ángulo de giro del dibujo (positivo = sentido horario)
+    final g = grados.clamp(-maxDeg, maxDeg).toDouble();
+    final ap = g * vis * _rad;
+
+    // Silueta de la autocaravana, girada
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(ap);
+    canvas.scale(u);
+
+    if (lateral) {
+      _vistaTrasera(canvas);
+    } else {
+      _vistaLateral(canvas);
+    }
+
+    canvas.restore();
+
+    // Puntero sobre la escala
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(ap);
+
+    final tri = Path()
+      ..moveTo(0, -(rs - 5 * u))
+      ..lineTo(-5 * u, -(rs + 7 * u))
+      ..lineTo(5 * u, -(rs + 7 * u))
+      ..close();
+
+    canvas.drawPath(tri, Paint()..color = color);
+    canvas.drawPath(
+      tri,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
     );
 
-    canvas.drawCircle(
-      pos,
-      br,
+    canvas.restore();
+  }
+
+  // Autocaravana vista por detrás (unidades de dibujo, centro en 0,0)
+  void _vistaTrasera(Canvas canvas) {
+    final blanco = Paint()..color = const Color(0xFFF8FAFC);
+    final borde = Paint()
+      ..color = const Color(0xFFCBD5E1)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+
+    // Placa solar en el techo
+    final panel = RRect.fromRectAndRadius(
+      const Rect.fromLTRB(-19, -37, 19, -31),
+      const Radius.circular(1.5),
+    );
+    canvas.drawRRect(panel, Paint()..color = const Color(0xFF2A5C8F));
+    canvas.drawRRect(
+      panel,
       Paint()
-        ..color = Colors.white.withValues(alpha: 0.6)
+        ..color = const Color(0xFFE2E8F0)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
+        ..strokeWidth = 1,
+    );
+
+    // Ruedas (detrás de la carrocería)
+    for (final x in const [-31.0, 22.0]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(x, 13, x + 9, 31),
+          const Radius.circular(3),
+        ),
+        Paint()..color = const Color(0xFF0B1220),
+      );
+    }
+
+    // Carrocería
+    final cuerpo = RRect.fromRectAndRadius(
+      const Rect.fromLTRB(-26, -31, 26, 16),
+      const Radius.circular(8),
+    );
+    canvas.drawRRect(cuerpo, blanco);
+    canvas.drawRRect(cuerpo, borde);
+
+    // Ventana trasera
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(-17, -23, 17, -5),
+        const Radius.circular(4),
+      ),
+      Paint()..color = const Color(0xFF1E293B),
+    );
+
+    // Pilotos
+    for (final x in const [-24.0, 19.0]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(x, 3, x + 5, 12),
+          const Radius.circular(1.5),
+        ),
+        Paint()..color = const Color(0xFFE44E57),
+      );
+    }
+
+    // Matrícula
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(-9, 5, 9, 11),
+        const Radius.circular(1.5),
+      ),
+      Paint()..color = const Color(0xFFC9D1DA),
+    );
+
+    // Parachoques
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(-27, 13, 27, 20),
+        const Radius.circular(3),
+      ),
+      Paint()..color = const Color(0xFF94A3B8),
     );
   }
 
+  // Autocaravana vista de lado, con el frente a la izquierda
+  void _vistaLateral(Canvas canvas) {
+    final blanco = Paint()..color = const Color(0xFFF8FAFC);
+    final borde = Paint()
+      ..color = const Color(0xFFCBD5E1)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeJoin = StrokeJoin.round;
+    final cristal = Paint()..color = const Color(0xFF1E293B);
+
+    // Placa solar en el techo
+    final panel = RRect.fromRectAndRadius(
+      const Rect.fromLTRB(-4, -27, 36, -22),
+      const Radius.circular(1.5),
+    );
+    canvas.drawRRect(panel, Paint()..color = const Color(0xFF2A5C8F));
+    canvas.drawRRect(
+      panel,
+      Paint()
+        ..color = const Color(0xFFE2E8F0)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+
+    // Carrocería
+    final cuerpo = Path()
+      ..moveTo(-44, 13)
+      ..lineTo(-44, 3)
+      ..quadraticBezierTo(-44, -4, -37, -5)
+      ..lineTo(-28, -5)
+      ..lineTo(-18, -22)
+      ..lineTo(40, -22)
+      ..quadraticBezierTo(44, -22, 44, -18)
+      ..lineTo(44, 13)
+      ..close();
+
+    canvas.drawPath(cuerpo, blanco);
+    canvas.drawPath(cuerpo, borde);
+
+    // Ventanas
+    final cabina = Path()
+      ..moveTo(-26, -6)
+      ..lineTo(-18, -19.5)
+      ..lineTo(-9, -19.5)
+      ..lineTo(-9, -6)
+      ..close();
+    canvas.drawPath(cabina, cristal);
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(1, -18, 17, -7),
+        const Radius.circular(3),
+      ),
+      cristal,
+    );
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(26, -18, 38, -9),
+        const Radius.circular(3),
+      ),
+      cristal,
+    );
+
+    // Faro delantero
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(-45, 0, -41, 5),
+        const Radius.circular(1.5),
+      ),
+      Paint()..color = const Color(0xFFFDE68A),
+    );
+
+    // Ruedas
+    for (final x in const [-27.0, 28.0]) {
+      canvas.drawCircle(
+        Offset(x, 14),
+        7,
+        Paint()..color = const Color(0xFF0B1220),
+      );
+      canvas.drawCircle(
+        Offset(x, 14),
+        3.5,
+        Paint()..color = const Color(0xFFC9D1DA),
+      );
+    }
+  }
+
   @override
-  bool shouldRepaint(covariant _NivelPainter old) {
-    return old.roll != roll ||
-        old.pitch != pitch ||
+  bool shouldRepaint(covariant _RelojPainter old) {
+    return old.grados != grados ||
+        old.lateral != lateral ||
         old.color != color ||
         old.nivelado != nivelado;
   }
@@ -922,6 +1280,7 @@ class _Vehiculo3DPainter extends CustomPainter {
     required this.calzoDD,
     required this.calzoTI,
     required this.calzoTD,
+    required this.mostrarCalzos,
     required this.azim,
     required this.color,
     required this.lineColor,
@@ -939,6 +1298,9 @@ class _Vehiculo3DPainter extends CustomPainter {
   final double calzoDD;
   final double calzoTI;
   final double calzoTD;
+
+  /// Premium: dibuja los calzos y sus centímetros.
+  final bool mostrarCalzos;
 
   final double azim;
   final Color color;
@@ -1223,16 +1585,18 @@ class _Vehiculo3DPainter extends CustomPainter {
       }
     }
 
-    // Calzos y etiquetas
-    final conCalzo = ruedas.where((r) => r.calzo > 0).toList()
-      ..sort(lejosACerca);
+    // Calzos y etiquetas (solo Premium)
+    if (mostrarCalzos) {
+      final conCalzo = ruedas.where((r) => r.calzo > 0).toList()
+        ..sort(lejosACerca);
 
-    for (final r in conCalzo) {
-      _dibujarCalzo(canvas, r);
-    }
+      for (final r in conCalzo) {
+        _dibujarCalzo(canvas, r);
+      }
 
-    for (final r in ruedas) {
-      _etiqueta(canvas, r);
+      for (final r in ruedas) {
+        _etiqueta(canvas, r);
+      }
     }
 
     canvas.restore();
@@ -2200,6 +2564,7 @@ class _Vehiculo3DPainter extends CustomPainter {
         old.calzoDD != calzoDD ||
         old.calzoTI != calzoTI ||
         old.calzoTD != calzoTD ||
+        old.mostrarCalzos != mostrarCalzos ||
         old.azim != azim ||
         old.color != color;
   }
