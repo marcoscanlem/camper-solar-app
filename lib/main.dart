@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'inclinometro.dart';
+import 'lugares.dart';
 import 'checklist.dart';
 import 'premium.dart';
 
@@ -73,7 +74,7 @@ class CamperSolarApp extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Estructura principal: barra inferior con Energía / Inclinómetro / Checklist
+// Estructura principal: barra inferior con Energía / Inclinómetro / Checklist / Lugares
 // ---------------------------------------------------------------------------
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -104,6 +105,8 @@ class _MainShellState extends State<MainShell> {
           _tab == 1 ? const InclinometroPage() : const SizedBox.shrink(),
           // El checklist se queda en memoria (no usa sensores).
           const ChecklistPage(),
+          // Los lugares guardados solo usan el GPS al pulsar el botón.
+          const LugaresPage(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -125,6 +128,11 @@ class _MainShellState extends State<MainShell> {
             icon: Icon(Icons.fact_check_outlined),
             selectedIcon: Icon(Icons.fact_check),
             label: 'Checklist',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.place_outlined),
+            selectedIcon: Icon(Icons.place),
+            label: 'Lugares',
           ),
         ],
       ),
