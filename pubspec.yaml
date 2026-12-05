@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   sensors_plus: ^6.1.0
   shared_preferences: ^2.3.0
+  geolocator: ^14.1.2
+  url_launcher: ^6.3.0
 
 dev_dependencies:
   flutter_test:
