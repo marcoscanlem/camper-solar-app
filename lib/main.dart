@@ -80,7 +80,7 @@ class CamperSolarApp extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Estructura principal: barra inferior con Energía / Inclinómetro / Checklist / Lugares / Sol
+// Estructura principal: barra inferior con Energía / Inclinómetro / Lugares / Sol / Checklist
 // ---------------------------------------------------------------------------
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -109,12 +109,12 @@ class _MainShellState extends State<MainShell> {
           // El inclinómetro solo existe mientras está abierto
           // (así no gasta sensor ni batería en segundo plano).
           _tab == 1 ? const InclinometroPage() : const SizedBox.shrink(),
-          // El checklist se queda en memoria (no usa sensores).
-          const ChecklistPage(),
           // Los lugares guardados solo usan el GPS al pulsar el botón.
           const LugaresPage(),
           // La brújula y el GPS solo se activan mientras esta pantalla está abierta.
-          _tab == 4 ? const OrientacionSolarPage() : const SizedBox.shrink(),
+          _tab == 3 ? const OrientacionSolarPage() : const SizedBox.shrink(),
+          // El checklist se queda en memoria (no usa sensores).
+          const ChecklistPage(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -133,11 +133,6 @@ class _MainShellState extends State<MainShell> {
             label: 'Inclinómetro',
           ),
           NavigationDestination(
-            icon: Icon(Icons.fact_check_outlined),
-            selectedIcon: Icon(Icons.fact_check),
-            label: 'Checklist',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.place_outlined),
             selectedIcon: Icon(Icons.place),
             label: 'Lugares',
@@ -146,6 +141,11 @@ class _MainShellState extends State<MainShell> {
             icon: Icon(Icons.wb_sunny_outlined),
             selectedIcon: Icon(Icons.wb_sunny),
             label: 'Sol',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.fact_check_outlined),
+            selectedIcon: Icon(Icons.fact_check),
+            label: 'Checklist',
           ),
         ],
       ),
