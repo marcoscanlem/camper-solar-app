@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'inclinometro.dart';
 import 'lugares.dart';
+import 'orientacion_solar.dart';
 import 'checklist.dart';
 import 'premium.dart';
 
@@ -60,6 +61,11 @@ class CamperSolarApp extends StatelessWidget {
           seedColor: kBlue,
           brightness: Brightness.dark,
         ),
+        navigationBarTheme: NavigationBarThemeData(
+          labelTextStyle: WidgetStateProperty.all(
+            const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+          ),
+        ),
         sliderTheme: SliderThemeData(
           activeTrackColor: kBlue,
           inactiveTrackColor: Colors.white12,
@@ -74,7 +80,7 @@ class CamperSolarApp extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Estructura principal: barra inferior con Energía / Inclinómetro / Checklist / Lugares
+// Estructura principal: barra inferior con Energía / Inclinómetro / Checklist / Lugares / Sol
 // ---------------------------------------------------------------------------
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -107,6 +113,8 @@ class _MainShellState extends State<MainShell> {
           const ChecklistPage(),
           // Los lugares guardados solo usan el GPS al pulsar el botón.
           const LugaresPage(),
+          // La brújula y el GPS solo se activan mientras esta pantalla está abierta.
+          _tab == 4 ? const OrientacionSolarPage() : const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -133,6 +141,11 @@ class _MainShellState extends State<MainShell> {
             icon: Icon(Icons.place_outlined),
             selectedIcon: Icon(Icons.place),
             label: 'Lugares',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.wb_sunny_outlined),
+            selectedIcon: Icon(Icons.wb_sunny),
+            label: 'Sol',
           ),
         ],
       ),
