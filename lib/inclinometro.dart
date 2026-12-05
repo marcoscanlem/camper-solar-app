@@ -365,7 +365,7 @@ class _InclinometroPageState extends State<InclinometroPage>
                     height: 340,
                     width: double.infinity,
                     child: CustomPaint(
-                      painter: _Vehiculo3DPainter(
+                      painter: Vehiculo3DPainter(
                         anim: _anim,
                         roll: _rollC,
                         pitch: _pitchC,
@@ -1269,8 +1269,15 @@ class _Rueda {
   final double calzo;
 }
 
-class _Vehiculo3DPainter extends CustomPainter {
-  _Vehiculo3DPainter({
+/// Convierte un punto del mundo (x derecha, y arriba, z delante, en cm,
+/// con la autocaravana en el origen y sin inclinar) en un punto de pantalla.
+typedef Proy3 = Offset Function(double x, double y, double z);
+
+/// Permite dibujar algo propio sobre la escena 3D.
+typedef DecoracionEscena = void Function(Canvas canvas, Proy3 proyectar);
+
+class Vehiculo3DPainter extends CustomPainter {
+  Vehiculo3DPainter({
     required this.anim,
     required this.roll,
     required this.pitch,
@@ -1285,6 +1292,9 @@ class _Vehiculo3DPainter extends CustomPainter {
     required this.color,
     required this.lineColor,
     required this.textColor,
+    this.modoSolar = false,
+    this.alFondo,
+    this.alFrente,
   }) : super(repaint: anim);
 
   final Animation<double> anim;
@@ -1306,6 +1316,18 @@ class _Vehiculo3DPainter extends CustomPainter {
   final Color color;
   final Color lineColor;
   final Color textColor;
+
+  /// Modo "orientación solar": sin suelo cuadriculado, sin sol decorativo
+  /// y sin calzos. La autocaravana se ve girar según el rumbo (azim).
+  final bool modoSolar;
+
+  /// Se dibuja después del suelo y antes de la autocaravana.
+  final DecoracionEscena? alFondo;
+
+  /// Se dibuja encima de todo.
+  final DecoracionEscena? alFrente;
+
+  Offset _pw3(double x, double y, double z) => _pw(_V3(x, y, z));
 
   static const double _exag = 2.5;
 
@@ -1537,8 +1559,9 @@ class _Vehiculo3DPainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
 
-    _sol(canvas, size);
+    if (!modoSolar) _sol(canvas, size);
     _dibujarSuelo(canvas);
+    alFondo?.call(canvas, _pw3);
 
     final ruedas = <_Rueda>[
       _Rueda(-via / 2, batalla / 2, calzoDI),
@@ -1598,6 +1621,8 @@ class _Vehiculo3DPainter extends CustomPainter {
         _etiqueta(canvas, r);
       }
     }
+
+    alFrente?.call(canvas, _pw3);
 
     canvas.restore();
   }
@@ -1663,6 +1688,8 @@ class _Vehiculo3DPainter extends CustomPainter {
 
     final ruta = poligono(esquinas, _pv);
 
+    if (!modoSolar) {
+
     canvas.drawPath(
       ruta,
       Paint()..color = lineColor.withValues(alpha: 0.10),
@@ -1698,6 +1725,8 @@ class _Vehiculo3DPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round,
     );
 
+    }
+
     // Sombra bajo la autocaravana
     final sombra = poligono([
       _V3(-_hw - 6, 0, _zr + 15),
@@ -1711,6 +1740,7 @@ class _Vehiculo3DPainter extends CustomPainter {
       Paint()..color = Colors.black.withValues(alpha: 0.22),
     );
 
+    if (!modoSolar) {
     // Horizontal real (fija)
     final ref = Paint()
       ..color = textColor
@@ -1725,6 +1755,8 @@ class _Vehiculo3DPainter extends CustomPainter {
 
     for (var i = 0; i < 4; i++) {
       _raya(canvas, _pw(mundo[i]), _pw(mundo[(i + 1) % 4]), ref);
+    }
+
     }
 
     // Flecha "Frente" sobre el suelo
@@ -2555,7 +2587,7 @@ class _Vehiculo3DPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _Vehiculo3DPainter old) {
+  bool shouldRepaint(covariant Vehiculo3DPainter old) {
     return old.roll != roll ||
         old.pitch != pitch ||
         old.via != via ||
@@ -2565,6 +2597,9 @@ class _Vehiculo3DPainter extends CustomPainter {
         old.calzoTI != calzoTI ||
         old.calzoTD != calzoTD ||
         old.mostrarCalzos != mostrarCalzos ||
+        old.modoSolar != modoSolar ||
+        old.alFondo != alFondo ||
+        old.alFrente != alFrente ||
         old.azim != azim ||
         old.color != color;
   }
