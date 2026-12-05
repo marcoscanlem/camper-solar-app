@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// CHECKLIST CAMPER SOLAR PRO
 /// Dos listas de recordatorio: "Al salir" y "Al llegar".
-/// Se pueden marcar, añadir tareas propias y borrar deslizando.
+/// Se pueden marcar, editar, borrar cualquier tarea y crear tareas nuevas.
 /// Todo se guarda en el móvil.
 
 class _Tarea {
@@ -62,20 +62,12 @@ class _ChecklistPageState extends State<ChecklistPage> {
   List<_Tarea> _listaSalir = _porDefecto(_salirInicial);
   List<_Tarea> _listaLlegar = _porDefecto(_llegarInicial);
 
-  final TextEditingController _nueva = TextEditingController();
-
   List<_Tarea> get _lista => _salir ? _listaSalir : _listaLlegar;
 
   @override
   void initState() {
     super.initState();
     _cargar();
-  }
-
-  @override
-  void dispose() {
-    _nueva.dispose();
-    super.dispose();
   }
 
   // ------------------------------------------------------
@@ -145,12 +137,68 @@ class _ChecklistPageState extends State<ChecklistPage> {
   // Acciones
   // ------------------------------------------------------
 
-  void _anadir() {
-    final texto = _nueva.text.trim();
-    if (texto.isEmpty) return;
+  /// Pide un texto en un cuadro de diálogo. Devuelve null si se cancela.
+  Future<String?> _pedirTexto({
+    required String titulo,
+    required String boton,
+    String inicial = '',
+  }) async {
+    final c = TextEditingController(text: inicial);
+
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(titulo),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+          decoration: const InputDecoration(labelText: 'Tarea'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: Text(boton),
+          ),
+        ],
+      ),
+    );
+
+    if (r == null || r.isEmpty) return null;
+
+    return r;
+  }
+
+  Future<void> _nuevaTarea() async {
+    final texto = await _pedirTexto(
+      titulo: _salir ? 'Nueva tarea al salir' : 'Nueva tarea al llegar',
+      boton: 'Añadir',
+    );
+
+    if (texto == null) return;
 
     _cambiar(() => _lista.add(_Tarea(texto)));
-    _nueva.clear();
+  }
+
+  Future<void> _editar(int i) async {
+    final lista = _lista;
+    if (i >= lista.length) return;
+
+    final texto = await _pedirTexto(
+      titulo: 'Editar tarea',
+      boton: 'Guardar',
+      inicial: lista[i].texto,
+    );
+
+    if (texto == null || i >= lista.length) return;
+
+    _cambiar(() => lista[i].texto = texto);
   }
 
   void _desmarcarTodo() {
@@ -199,6 +247,8 @@ class _ChecklistPageState extends State<ChecklistPage> {
 
   void _borrar(int i) {
     final lista = _lista;
+    if (i >= lista.length) return;
+
     final tarea = lista[i];
 
     _cambiar(() => lista.removeAt(i));
@@ -258,8 +308,13 @@ class _ChecklistPageState extends State<ChecklistPage> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _nuevaTarea,
+        icon: const Icon(Icons.add),
+        label: const Text('Nueva tarea'),
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
           SegmentedButton<bool>(
             segments: const [
@@ -335,8 +390,8 @@ class _ChecklistPageState extends State<ChecklistPage> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
-                'No hay tareas. Añade la primera abajo o restaura la '
-                'lista original desde el menú.',
+                'No hay tareas. Pulsa «Nueva tarea» para añadir la '
+                'primera o restaura la lista original desde el menú.',
                 style: tt.bodyMedium,
                 textAlign: TextAlign.center,
               ),
@@ -385,36 +440,35 @@ class _ChecklistPageState extends State<ChecklistPage> {
                           : null,
                     ),
                   ),
+                  secondary: PopupMenuButton<String>(
+                    tooltip: 'Editar o borrar',
+                    onSelected: (v) {
+                      if (v == 'editar') _editar(i);
+                      if (v == 'borrar') _borrar(i);
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'editar',
+                        child: Text('Editar texto'),
+                      ),
+                      PopupMenuItem(
+                        value: 'borrar',
+                        child: Text('Borrar tarea'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
 
           const SizedBox(height: 8),
 
-          TextField(
-            controller: _nueva,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _anadir(),
-            decoration: InputDecoration(
-              labelText: 'Añadir tarea propia',
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.add_circle),
-                onPressed: _anadir,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
           Text(
-            'Desliza una tarea hacia la izquierda para borrarla. '
+            'Toca los tres puntos de una tarea para editarla o borrarla '
+            '(también puedes deslizarla hacia la izquierda). '
             'Tus cambios se guardan solos.',
             style: tt.bodySmall,
           ),
-
-          const SizedBox(height: 24),
         ],
       ),
     );
