@@ -2,12 +2,21 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// CHECKLIST CAMPER SOLAR PRO
 /// Dos listas de recordatorio: "Al salir" y "Al llegar".
 /// Se pueden marcar, editar, borrar cualquier tarea y crear tareas nuevas.
 /// Todo se guarda en el móvil.
+
+// Colores de la app
+const Color _kCard = Color(0xFF1E293B);
+const Color _kOscuro = Color(0xFF0B1220);
+const Color _kAmbar = Color(0xFFFBBF24);
+const Color _kNaranja = Color(0xFFF97316);
+const Color _kVerde = Color(0xFF4ADE80);
+const Color _kAzul = Color(0xFF38BDF8);
 
 class _Tarea {
   _Tarea(this.texto, {this.hecha = false});
@@ -46,6 +55,32 @@ const List<String> _llegarInicial = [
 
 List<_Tarea> _porDefecto(List<String> textos) =>
     [for (final t in textos) _Tarea(t)];
+
+/// Icono de cada tarea según las palabras que contiene.
+IconData _iconoPara(String texto) {
+  final t = texto.toLowerCase();
+
+  bool tiene(List<String> palabras) => palabras.any(t.contains);
+
+  if (tiene(['armario', 'cajon', 'cajón', 'objeto'])) {
+    return Icons.inventory_2;
+  }
+  if (tiene(['nevera', 'frigor'])) return Icons.kitchen;
+  if (tiene(['gas', 'bombona'])) return Icons.local_fire_department;
+  if (tiene(['claraboya', 'ventana', 'ventil'])) return Icons.window;
+  if (tiene(['moto', 'bici'])) return Icons.two_wheeler;
+  if (tiene(['cuña', 'calz', 'nivel'])) return Icons.straighten;
+  if (tiene(['230', 'cable', 'enchuf', 'corriente'])) return Icons.power;
+  if (tiene(['toldo', 'mesa', 'silla'])) return Icons.deck;
+  if (tiene(['escal'])) return Icons.stairs;
+  if (tiene(['agua', 'bomba', 'grifo'])) return Icons.water_drop;
+  if (tiene(['calefac'])) return Icons.whatshot;
+  if (tiene(['freno', 'marcha'])) return Icons.local_parking;
+  if (tiene(['bater', 'solar'])) return Icons.battery_charging_full;
+  if (tiene(['llave', 'cerrar', 'puerta'])) return Icons.lock;
+
+  return Icons.task_alt;
+}
 
 class ChecklistPage extends StatefulWidget {
   const ChecklistPage({super.key});
@@ -148,6 +183,7 @@ class _ChecklistPageState extends State<ChecklistPage> {
     final r = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: _kCard,
         title: Text(titulo),
         content: TextField(
           controller: c,
@@ -201,6 +237,22 @@ class _ChecklistPageState extends State<ChecklistPage> {
     _cambiar(() => lista[i].texto = texto);
   }
 
+  void _alternar(int i, bool? valor) {
+    final lista = _lista;
+    if (i >= lista.length) return;
+
+    final nuevo = valor ?? !lista[i].hecha;
+
+    _cambiar(() => lista[i].hecha = nuevo);
+
+    // Pequeña vibración al marcar; más marcada al completar la lista.
+    if (nuevo && lista.every((t) => t.hecha)) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.selectionClick();
+    }
+  }
+
   void _desmarcarTodo() {
     _cambiar(() {
       for (final t in _lista) {
@@ -213,6 +265,7 @@ class _ChecklistPageState extends State<ChecklistPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: _kCard,
         title: Text(
           _salir
               ? 'Restaurar la lista "Al salir"'
@@ -271,24 +324,367 @@ class _ChecklistPageState extends State<ChecklistPage> {
   }
 
   // ------------------------------------------------------
+  // Piezas de la pantalla
+  // ------------------------------------------------------
+
+  /// Botón de cada lista (Al salir / Al llegar) con las tareas pendientes.
+  Widget _pestana({
+    required bool salir,
+    required IconData icono,
+    required String texto,
+  }) {
+    final seleccionada = _salir == salir;
+    final lista = salir ? _listaSalir : _listaLlegar;
+    final pendientes = lista.where((t) => !t.hecha).length;
+
+    final a = salir ? _kAmbar : _kVerde;
+    final b = salir ? _kNaranja : _kAzul;
+
+    final colorTexto = seleccionada ? _kOscuro : Colors.white70;
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _salir = salir),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          decoration: BoxDecoration(
+            gradient: seleccionada ? LinearGradient(colors: [a, b]) : null,
+            color: seleccionada ? null : _kCard,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: seleccionada ? Colors.transparent : Colors.white12,
+            ),
+            boxShadow: seleccionada
+                ? [
+                    BoxShadow(
+                      color: a.withValues(alpha: 0.35),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icono, size: 20, color: colorTexto),
+              const SizedBox(width: 8),
+              Text(
+                texto,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: colorTexto,
+                ),
+              ),
+              if (pendientes > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: seleccionada
+                        ? _kOscuro.withValues(alpha: 0.25)
+                        : Colors.white12,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '$pendientes',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: colorTexto,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Cabecera con el anillo de progreso.
+  Widget _cabecera({
+    required int hechas,
+    required int total,
+    required Color acento,
+    required Color acento2,
+  }) {
+    final tt = Theme.of(context).textTheme;
+    final completa = total > 0 && hechas == total;
+
+    final colorA = completa ? _kVerde : acento;
+    final colorB = completa ? _kAzul : acento2;
+
+    final titulo = completa
+        ? '¡Todo listo!'
+        : (_salir ? '¡A rodar!' : '¡Llegamos!');
+
+    final subtitulo = completa
+        ? (_salir ? 'Buen viaje.' : 'A disfrutar del sitio.')
+        : (_salir
+            ? 'Repasa todo antes de arrancar.'
+            : 'Deja todo a punto en el sitio.');
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 400),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colorA.withValues(alpha: 0.38),
+            colorB.withValues(alpha: 0.12),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: colorA.withValues(alpha: 0.55)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 88,
+                height: 88,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox.expand(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(
+                          begin: 0,
+                          end: total > 0 ? hechas / total : 0,
+                        ),
+                        duration: const Duration(milliseconds: 500),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, v, _) => CircularProgressIndicator(
+                          value: v,
+                          strokeWidth: 9,
+                          strokeCap: StrokeCap.round,
+                          backgroundColor: Colors.white12,
+                          color: colorA,
+                        ),
+                      ),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '$hechas/$total',
+                          style: tt.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'hechas',
+                          style: tt.labelSmall?.copyWith(
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      titulo,
+                      style: tt.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(subtitulo, style: tt.bodyMedium),
+                  ],
+                ),
+              ),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    ScaleTransition(scale: anim, child: child),
+                child: Icon(
+                  completa
+                      ? Icons.celebration
+                      : (_salir ? Icons.directions_car : Icons.holiday_village),
+                  key: ValueKey('$completa$_salir'),
+                  size: 44,
+                  color: colorA,
+                ),
+              ),
+            ],
+          ),
+          if (hechas > 0) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _desmarcarTodo,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('Empezar de nuevo'),
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _casilla(bool hecha, Color acento) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: hecha ? acento : Colors.transparent,
+        border: Border.all(
+          color: hecha ? acento : Colors.white38,
+          width: 2,
+        ),
+      ),
+      child: hecha
+          ? const Icon(Icons.check, size: 18, color: _kOscuro)
+          : null,
+    );
+  }
+
+  Widget _tarea(int i, List<_Tarea> lista, Color acento) {
+    final tt = Theme.of(context).textTheme;
+    final t = lista[i];
+
+    return Dismissible(
+      key: ObjectKey(t),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.only(right: 22),
+        alignment: Alignment.centerRight,
+        decoration: BoxDecoration(
+          color: Colors.red.shade700,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: const Icon(Icons.delete, color: Colors.white),
+      ),
+      onDismissed: (_) => _borrar(i),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: t.hecha ? acento.withValues(alpha: 0.10) : _kCard,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: t.hecha ? acento.withValues(alpha: 0.5) : Colors.white10,
+          ),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => _alternar(i, !t.hecha),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 2, 10),
+              child: Row(
+                children: [
+                  _casilla(t.hecha, acento),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: acento.withValues(alpha: t.hecha ? 0.08 : 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      _iconoPara(t.texto),
+                      size: 22,
+                      color: acento.withValues(alpha: t.hecha ? 0.5 : 1),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      t.texto,
+                      style: tt.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        decoration:
+                            t.hecha ? TextDecoration.lineThrough : null,
+                        color: t.hecha ? Colors.white38 : null,
+                      ),
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Editar o borrar',
+                    icon: const Icon(Icons.more_vert, color: Colors.white54),
+                    onSelected: (v) {
+                      if (v == 'editar') _editar(i);
+                      if (v == 'borrar') _borrar(i);
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'editar',
+                        child: Text('Editar texto'),
+                      ),
+                      PopupMenuItem(
+                        value: 'borrar',
+                        child: Text('Borrar tarea'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------
   // Pantalla
   // ------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
     final lista = _lista;
     final total = lista.length;
     final hechas = lista.where((t) => t.hecha).length;
-    final completa = total > 0 && hechas == total;
-    final colorProgreso =
-        completa ? Colors.green.shade600 : cs.primary;
+
+    final acento = _salir ? _kAmbar : _kVerde;
+    final acento2 = _salir ? _kNaranja : _kAzul;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Checklist'),
+        backgroundColor: _kCard,
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: acento.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(Icons.fact_check, color: acento, size: 24),
+            ),
+            const SizedBox(width: 12),
+            const Text(
+              'Checklist',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
         actions: [
           PopupMenuButton<String>(
             onSelected: (v) {
@@ -310,81 +706,43 @@ class _ChecklistPageState extends State<ChecklistPage> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _nuevaTarea,
+        backgroundColor: acento,
+        foregroundColor: _kOscuro,
         icon: const Icon(Icons.add),
-        label: const Text('Nueva tarea'),
+        label: const Text(
+          'Nueva tarea',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
-          SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(
-                value: true,
-                icon: Icon(Icons.directions_car),
-                label: Text('Al salir'),
+          Row(
+            children: [
+              _pestana(
+                salir: true,
+                icono: Icons.directions_car,
+                texto: 'Al salir',
               ),
-              ButtonSegment(
-                value: false,
-                icon: Icon(Icons.local_parking),
-                label: Text('Al llegar'),
+              const SizedBox(width: 10),
+              _pestana(
+                salir: false,
+                icono: Icons.local_parking,
+                texto: 'Al llegar',
               ),
             ],
-            selected: {_salir},
-            onSelectionChanged: (s) => setState(() => _salir = s.first),
           ),
 
           const SizedBox(height: 16),
 
-          // Progreso
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: colorProgreso.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: colorProgreso.withValues(alpha: 0.35),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      completa
-                          ? Icons.check_circle
-                          : Icons.checklist_rtl,
-                      color: colorProgreso,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        completa
-                            ? (_salir
-                                ? 'Todo listo. ¡Buen viaje!'
-                                : 'Todo listo. ¡A disfrutar!')
-                            : '$hechas de $total tareas',
-                        style: tt.titleSmall?.copyWith(
-                          color: colorProgreso,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                LinearProgressIndicator(
-                  value: total > 0 ? hechas / total : 0,
-                  minHeight: 8,
-                  borderRadius: BorderRadius.circular(6),
-                  color: colorProgreso,
-                ),
-              ],
-            ),
+          _cabecera(
+            hechas: hechas,
+            total: total,
+            acento: acento,
+            acento2: acento2,
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
 
           if (lista.isEmpty)
             Padding(
@@ -397,76 +755,14 @@ class _ChecklistPageState extends State<ChecklistPage> {
               ),
             ),
 
-          for (var i = 0; i < lista.length; i++)
-            Dismissible(
-              key: ObjectKey(lista[i]),
-              direction: DismissDirection.endToStart,
-              background: Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.only(right: 20),
-                alignment: Alignment.centerRight,
-                decoration: BoxDecoration(
-                  color: Colors.red.shade700,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(Icons.delete, color: Colors.white),
-              ),
-              onDismissed: (_) => _borrar(i),
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.5),
-                  ),
-                ),
-                child: CheckboxListTile(
-                  value: lista[i].hecha,
-                  onChanged: (v) =>
-                      _cambiar(() => lista[i].hecha = v ?? false),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  title: Text(
-                    lista[i].texto,
-                    style: tt.bodyLarge?.copyWith(
-                      decoration: lista[i].hecha
-                          ? TextDecoration.lineThrough
-                          : null,
-                      color: lista[i].hecha
-                          ? cs.onSurface.withValues(alpha: 0.45)
-                          : null,
-                    ),
-                  ),
-                  secondary: PopupMenuButton<String>(
-                    tooltip: 'Editar o borrar',
-                    onSelected: (v) {
-                      if (v == 'editar') _editar(i);
-                      if (v == 'borrar') _borrar(i);
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'editar',
-                        child: Text('Editar texto'),
-                      ),
-                      PopupMenuItem(
-                        value: 'borrar',
-                        child: Text('Borrar tarea'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          for (var i = 0; i < lista.length; i++) _tarea(i, lista, acento),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
 
           Text(
-            'Toca los tres puntos de una tarea para editarla o borrarla '
-            '(también puedes deslizarla hacia la izquierda). '
-            'Tus cambios se guardan solos.',
+            'Toca una tarea para marcarla. Con los tres puntos puedes '
+            'editarla o borrarla (también deslizándola hacia la '
+            'izquierda). Tus cambios se guardan solos.',
             style: tt.bodySmall,
           ),
         ],
