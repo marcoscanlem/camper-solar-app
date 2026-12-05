@@ -3,8 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'inclinometro.dart';
+import 'premium.dart';
 
-void main() => runApp(const CamperSolarApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await PremiumService.instance.load();
+  runApp(const CamperSolarApp());
+}
 
 // ---------------------------------------------------------------------------
 // Paleta y utilidades
@@ -403,6 +408,7 @@ class _CamperHomePageState extends State<CamperHomePage>
 
     return Scaffold(
       appBar: AppBar(
+        actions: const [PremiumButton()],
         backgroundColor: kCard,
         title: Row(
           children: [
