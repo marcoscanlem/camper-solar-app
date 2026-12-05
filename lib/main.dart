@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'inclinometro.dart';
+import 'checklist.dart';
 import 'premium.dart';
 
 Future<void> main() async {
@@ -72,7 +73,7 @@ class CamperSolarApp extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Estructura principal: barra inferior con Energía / Inclinómetro
+// Estructura principal: barra inferior con Energía / Inclinómetro / Checklist
 // ---------------------------------------------------------------------------
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -101,6 +102,8 @@ class _MainShellState extends State<MainShell> {
           // El inclinómetro solo existe mientras está abierto
           // (así no gasta sensor ni batería en segundo plano).
           _tab == 1 ? const InclinometroPage() : const SizedBox.shrink(),
+          // El checklist se queda en memoria (no usa sensores).
+          const ChecklistPage(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -117,6 +120,11 @@ class _MainShellState extends State<MainShell> {
             icon: Icon(Icons.straighten),
             selectedIcon: Icon(Icons.straighten),
             label: 'Inclinómetro',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.fact_check_outlined),
+            selectedIcon: Icon(Icons.fact_check),
+            label: 'Checklist',
           ),
         ],
       ),
