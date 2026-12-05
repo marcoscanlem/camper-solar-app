@@ -33,6 +33,28 @@ jobs:
       - name: Refresh Android Project Files
         run: flutter create . --platforms=android --org com.marcoscanlem --project-name camper_solar_app
 
+      - name: Add location permissions to AndroidManifest
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+
+          permisos = [
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.ACCESS_FINE_LOCATION",
+          ]
+
+          for permiso in permisos:
+              if permiso not in text:
+                  linea = '<uses-permission android:name="' + permiso + '"/>'
+                  text = text.replace("<application", linea + "\n    <application", 1)
+
+          manifest.write_text(text, encoding="utf-8")
+          EOF
+          grep -n "uses-permission" android/app/src/main/AndroidManifest.xml
+
       - name: Decode upload keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
