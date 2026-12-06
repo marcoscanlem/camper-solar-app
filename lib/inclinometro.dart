@@ -32,12 +32,21 @@ class _InclinometroPageState extends State<InclinometroPage>
   late final AnimationController _anim;
   StreamSubscription<AccelerometerEvent>? _sub;
 
+  // Valor mostrado (se actualiza solo cuando el cambio es apreciable).
   double _roll = 0;
   double _pitch = 0;
+
+  // Valor filtrado de forma continua.
+  double _rollF = 0;
+  double _pitchF = 0;
+
   double _rollOff = 0;
   double _pitchOff = 0;
 
   bool _primera = true;
+
+  // Estabilidad de la medida: 0 = rápido, 1 = normal, 2 = estable.
+  int _estabilidad = 1;
 
   double _via = 200;
   double _batalla = 380;
@@ -45,8 +54,12 @@ class _InclinometroPageState extends State<InclinometroPage>
   // Giro de la cámara 3D (se cambia arrastrando con el dedo).
   double _azim = _kAzimInicial;
 
-  // Suavizado: cuanto más pequeño, más estable (y más lento) el nivel.
-  static const double _suavizado = 0.07;
+  // Suavizado por nivel de estabilidad: cuanto más pequeño, más estable
+  // (y más lento) se mueve el nivel.
+  static const List<double> _pesos = [0.07, 0.03, 0.012];
+
+  // Cambio mínimo (en grados) para actualizar lo que se ve en pantalla.
+  static const List<double> _umbrales = [0.05, 0.10, 0.15];
 
   void _alCambiarPremium() {
     if (mounted) setState(() {});
@@ -77,16 +90,40 @@ class _InclinometroPageState extends State<InclinometroPage>
 
       if (!mounted) return;
 
-      setState(() {
-        if (_primera) {
-          _roll = r;
-          _pitch = p;
-          _primera = false;
-        } else {
-          _roll += (r - _roll) * _suavizado;
-          _pitch += (p - _pitch) * _suavizado;
-        }
-      });
+      if (_primera) {
+        _rollF = r;
+        _pitchF = p;
+        _roll = r;
+        _pitch = p;
+        _primera = false;
+        setState(() {});
+        return;
+      }
+
+      // Si el móvil recibe golpes o vibra, la gravedad medida se aleja de
+      // 9,81 m/s²: esas lecturas pesan cuatro veces menos.
+      final g = math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
+      final quieto = (g - 9.81).abs() < 0.8;
+      final w = _pesos[_estabilidad] * (quieto ? 1.0 : 0.25);
+
+      _rollF += (r - _rollF) * w;
+      _pitchF += (p - _pitchF) * w;
+
+      // Solo se actualiza lo que se ve si el cambio es apreciable.
+      final u = _umbrales[_estabilidad];
+      var cambio = false;
+
+      if ((_rollF - _roll).abs() > u) {
+        _roll = _rollF;
+        cambio = true;
+      }
+
+      if ((_pitchF - _pitch).abs() > u) {
+        _pitch = _pitchF;
+        cambio = true;
+      }
+
+      if (cambio) setState(() {});
     });
   }
 
@@ -190,15 +227,27 @@ class _InclinometroPageState extends State<InclinometroPage>
       final prefs = await SharedPreferences.getInstance();
       final r = prefs.getDouble('incl_roll_off');
       final p = prefs.getDouble('incl_pitch_off');
+      final est = prefs.getInt('incl_estabilidad');
 
       if (!mounted) return;
 
-      if (r != null && p != null) {
-        setState(() {
+      setState(() {
+        if (r != null && p != null) {
           _rollOff = r;
           _pitchOff = p;
-        });
-      }
+        }
+
+        if (est != null && est >= 0 && est <= 2) _estabilidad = est;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _cambiarEstabilidad(int v) async {
+    setState(() => _estabilidad = v);
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('incl_estabilidad', v);
     } catch (_) {}
   }
 
@@ -212,8 +261,10 @@ class _InclinometroPageState extends State<InclinometroPage>
 
   void _calibrar() {
     setState(() {
-      _rollOff = _roll;
-      _pitchOff = _pitch;
+      _roll = _rollF;
+      _pitch = _pitchF;
+      _rollOff = _rollF;
+      _pitchOff = _pitchF;
     });
     _guardarCalibracion();
   }
@@ -503,6 +554,34 @@ class _InclinometroPageState extends State<InclinometroPage>
             'perfectamente nivelada. La calibración se guarda aunque '
             'cierres la app. Se considera nivelada con una '
             'tolerancia de ±${_kTol.toStringAsFixed(0)}°.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+
+          const SizedBox(height: 16),
+
+          Text(
+            'Estabilidad de la medida',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+
+          const SizedBox(height: 8),
+
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Rápido')),
+              ButtonSegment(value: 1, label: Text('Normal')),
+              ButtonSegment(value: 2, label: Text('Estable')),
+            ],
+            selected: {_estabilidad},
+            onSelectionChanged: (s) => _cambiarEstabilidad(s.first),
+          ),
+
+          const SizedBox(height: 6),
+
+          Text(
+            'Con «Estable» el nivel se mueve más despacio e ignora las '
+            'vibraciones y los pequeños movimientos. Si lo notas lento, '
+            'usa «Normal» o «Rápido».',
             style: Theme.of(context).textTheme.bodySmall,
           ),
 
