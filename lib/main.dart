@@ -6,6 +6,7 @@ import 'inclinometro.dart';
 import 'lugares.dart';
 import 'orientacion_solar.dart';
 import 'checklist.dart';
+import 'informe_pdf.dart';
 import 'premium.dart';
 
 Future<void> main() async {
@@ -484,6 +485,8 @@ class _CamperHomePageState extends State<CamperHomePage>
                 netBalance: netBalance,
                 coverage: coverage,
               ),
+              const SizedBox(height: 12),
+              _buildPdfCard(),
               const SizedBox(height: 24),
               _sectionTitle('Configuración del sistema', Icons.tune),
               _buildConfigCard(),
@@ -498,6 +501,140 @@ class _CamperHomePageState extends State<CamperHomePage>
           ),
         ),
       ),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Informe en PDF (función Premium)
+  // -------------------------------------------------------------------------
+  DatosInforme _datosInforme() {
+    return DatosInforme(
+      tipoBateria: batteryType,
+      capacidadAh: batteryCapacity,
+      profundidadUtil: batteryEfficiencyMap[batteryType] ?? 0.5,
+      solar: enableSolar,
+      panelesW: solarPanels,
+      horasSol: sunHours,
+      booster: enableBooster,
+      boosterA: boosterAlternator,
+      horasConduccion: drivingHours,
+      red230: enableShore230,
+      cargadorA: shorePowerAmps,
+      horas230: shoreHours,
+      consumidores: [
+        for (final c in consumers) InformeConsumidor(c.name, c.power, c.hours),
+      ],
+    );
+  }
+
+  Future<void> _exportarPdf() async {
+    // Función Premium: si no lo es, se abre la pantalla Premium.
+    if (!await requirePremium(context)) return;
+    if (!mounted) return;
+
+    final accion = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: kCard,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.share, color: kBlue),
+              title: const Text('Compartir o guardar el PDF'),
+              subtitle: const Text('WhatsApp, correo, Drive, Archivos...'),
+              onTap: () => Navigator.pop(ctx, 'compartir'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.print, color: kAmber),
+              title: const Text('Vista previa o imprimir'),
+              onTap: () => Navigator.pop(ctx, 'vista'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+
+    if (accion == null || !mounted) return;
+
+    try {
+      final datos = _datosInforme();
+
+      if (accion == 'compartir') {
+        await compartirInforme(datos);
+      } else {
+        await vistaPreviaInforme(datos);
+      }
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se ha podido crear el PDF.')),
+      );
+    }
+  }
+
+  // Tarjeta para crear el informe en PDF
+  Widget _buildPdfCard() {
+    return AnimatedBuilder(
+      animation: PremiumService.instance,
+      builder: (context, _) {
+        final premium = PremiumService.instance.isPremium;
+
+        return InkWell(
+          onTap: _exportarPdf,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [op(kBlue, 0.22), op(kBlue, 0.08)],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: op(kBlue, 0.5)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: op(kBlue, 0.25),
+                  ),
+                  child: const Icon(
+                    Icons.picture_as_pdf,
+                    color: kBlue,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Informe en PDF',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 15)),
+                      SizedBox(height: 2),
+                      Text(
+                        'Resumen de tu instalación para compartir o imprimir.',
+                        style:
+                            TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  premium ? Icons.chevron_right : Icons.lock_outline,
+                  color: kAmber,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
