@@ -8,10 +8,12 @@ import 'orientacion_solar.dart';
 import 'checklist.dart';
 import 'informe_pdf.dart';
 import 'premium.dart';
+import 'idiomas.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PremiumService.instance.load();
+  await IdiomaService.instance.load();
   runApp(const CamperSolarApp());
 }
 
@@ -39,8 +41,323 @@ class Appliance {
   String name;
   double power;
   double hours;
-  Appliance(this.name, this.power, this.hours);
+
+  /// Si no es null, es un aparato de serie y su nombre se traduce.
+  final String? clave;
+
+  Appliance(this.name, this.power, this.hours, {this.clave});
+
   double get wh => power * hours;
+
+  String get etiqueta => clave != null ? tr(_tx, clave!) : name;
+}
+
+// ---------------------------------------------------------------------------
+// Textos en cinco idiomas: español, English, Deutsch, Français, Italiano
+// ---------------------------------------------------------------------------
+const Map<String, List<String>> _tx = {
+  'tab_energia': ['Energía', 'Energy', 'Energie', 'Énergie', 'Energia'],
+  'tab_incl': ['Inclinómetro', 'Inclinometer', 'Neigungsmesser', 'Inclinomètre', 'Inclinometro'],
+  'tab_lugares': ['Lugares', 'Places', 'Orte', 'Lieux', 'Luoghi'],
+  'tab_sol': ['Sol', 'Sun', 'Sonne', 'Soleil', 'Sole'],
+  'tab_check': ['Checklist', 'Checklist', 'Checkliste', 'Check-list', 'Checklist'],
+  'revisa': [
+    'Revisa los datos: nombre, potencia (W) y horas (0-24).',
+    'Check the data: name, power (W) and hours (0-24).',
+    'Bitte Angaben prüfen: Name, Leistung (W) und Stunden (0-24).',
+    'Vérifiez les données : nom, puissance (W) et heures (0-24).',
+    'Controlla i dati: nome, potenza (W) e ore (0-24).',
+  ],
+  'pot_w': ['Potencia (W)', 'Power (W)', 'Leistung (W)', 'Puissance (W)', 'Potenza (W)'],
+  'horas_uso': [
+    'Horas de uso al día',
+    'Hours of use per day',
+    'Nutzungsstunden pro Tag',
+    "Heures d'utilisation par jour",
+    'Ore di utilizzo al giorno',
+  ],
+  'horas_dia': ['Horas al día', 'Hours per day', 'Stunden pro Tag', 'Heures par jour', 'Ore al giorno'],
+  'cancelar': ['Cancelar', 'Cancel', 'Abbrechen', 'Annuler', 'Annulla'],
+  'guardar': ['Guardar', 'Save', 'Speichern', 'Enregistrer', 'Salva'],
+  'pdf_compartir': [
+    'Compartir o guardar el PDF',
+    'Share or save the PDF',
+    'PDF teilen oder speichern',
+    'Partager ou enregistrer le PDF',
+    'Condividi o salva il PDF',
+  ],
+  'pdf_compartir_sub': [
+    'WhatsApp, correo, Drive, Archivos...',
+    'WhatsApp, email, Drive, Files...',
+    'WhatsApp, E-Mail, Drive, Dateien...',
+    'WhatsApp, e-mail, Drive, Fichiers...',
+    'WhatsApp, e-mail, Drive, File...',
+  ],
+  'pdf_vista': [
+    'Vista previa o imprimir',
+    'Preview or print',
+    'Vorschau oder Drucken',
+    'Aperçu ou impression',
+    'Anteprima o stampa',
+  ],
+  'pdf_error': [
+    'No se ha podido crear el PDF.',
+    'The PDF could not be created.',
+    'Das PDF konnte nicht erstellt werden.',
+    'Impossible de créer le PDF.',
+    'Impossibile creare il PDF.',
+  ],
+  'pdf_titulo': ['Informe en PDF', 'PDF report', 'PDF-Bericht', 'Rapport PDF', 'Report PDF'],
+  'pdf_sub': [
+    'Resumen de tu instalación para compartir o imprimir.',
+    'Summary of your setup to share or print.',
+    'Zusammenfassung deiner Anlage zum Teilen oder Drucken.',
+    'Résumé de votre installation à partager ou imprimer.',
+    'Riepilogo del tuo impianto da condividere o stampare.',
+  ],
+  'nivelar_t': [
+    'Nivelar al aparcar',
+    'Level when parking',
+    'Beim Parken ausrichten',
+    'Se mettre à niveau en se garant',
+    'Livellare al parcheggio',
+  ],
+  'nivelar_s': [
+    'Mide la inclinación con el móvil y te dice cuántos cm calzar cada rueda.',
+    'Measures the tilt with your phone and tells you how many cm to raise each wheel.',
+    'Misst die Neigung mit dem Handy und zeigt, wie viele cm jedes Rad unterlegt werden muss.',
+    "Mesure l'inclinaison avec votre téléphone et indique de combien de cm caler chaque roue.",
+    "Misura l'inclinazione con il telefono e indica di quanti cm rialzare ogni ruota.",
+  ],
+  'sec_config': [
+    'Configuración del sistema',
+    'System settings',
+    'Systemeinstellungen',
+    'Configuration du système',
+    'Configurazione del sistema',
+  ],
+  'sec_consum': [
+    'Consumidores conectados',
+    'Connected appliances',
+    'Angeschlossene Verbraucher',
+    'Appareils connectés',
+    'Apparecchi collegati',
+  ],
+  'sec_add': [
+    'Añadir consumidor',
+    'Add appliance',
+    'Verbraucher hinzufügen',
+    'Ajouter un appareil',
+    'Aggiungi apparecchio',
+  ],
+  'esq_t': [
+    'Esquema energético animado',
+    'Animated energy diagram',
+    'Animiertes Energieschema',
+    'Schéma énergétique animé',
+    'Schema energetico animato',
+  ],
+  'esq_s': [
+    'Flujos en tiempo real con fuentes configuradas',
+    'Real-time flows with your configured sources',
+    'Echtzeit-Flüsse mit den konfigurierten Quellen',
+    'Flux en temps réel avec les sources configurées',
+    'Flussi in tempo reale con le fonti configurate',
+  ],
+  'autosuf': ['Autosuficiente', 'Self-sufficient', 'Autark', 'Autosuffisant', 'Autosufficiente'],
+  'deficit': ['Déficit', 'Deficit', 'Defizit', 'Déficit', 'Deficit'],
+  'bateria_up': ['BATERÍA {0}', 'BATTERY {0}', 'BATTERIE {0}', 'BATTERIE {0}', 'BATTERIA {0}'],
+  'entrada_dia': [
+    'Entrada: +{0} Wh/día',
+    'Input: +{0} Wh/day',
+    'Eingang: +{0} Wh/Tag',
+    'Entrée : +{0} Wh/jour',
+    'Ingresso: +{0} Wh/giorno',
+  ],
+  'h_sol': ['{0} h sol', '{0} h sun', '{0} h Sonne', '{0} h de soleil', '{0} h di sole'],
+  'paneles_chip': [
+    'PANELES {0} W\n+{1} Wh/d',
+    'PANELS {0} W\n+{1} Wh/d',
+    'PANELE {0} W\n+{1} Wh/d',
+    'PANNEAUX {0} W\n+{1} Wh/j',
+    'PANNELLI {0} W\n+{1} Wh/g',
+  ],
+  'paneles_off': ['PANELES APAGADOS', 'PANELS OFF', 'PANELE AUS', 'PANNEAUX ÉTEINTS', 'PANNELLI SPENTI'],
+  'm_bateria': ['Batería', 'Battery', 'Batterie', 'Batterie', 'Batteria'],
+  'm_solar': ['Solar/día', 'Solar/day', 'Solar/Tag', 'Solaire/jour', 'Solare/giorno'],
+  'm_booster': ['Booster/día', 'Booster/day', 'Booster/Tag', 'Booster/jour', 'Booster/giorno'],
+  'm_230': ['230V/día', '230V/day', '230V/Tag', '230V/jour', '230V/giorno'],
+  'res_t': [
+    'Resumen de autonomía y balance',
+    'Autonomy and balance summary',
+    'Zusammenfassung von Autonomie und Bilanz',
+    "Résumé de l'autonomie et du bilan",
+    'Riepilogo di autonomia e bilancio',
+  ],
+  'consumo_d': ['Consumo diario', 'Daily consumption', 'Tagesverbrauch', 'Consommation quotidienne', 'Consumo giornaliero'],
+  'entrada_d': ['Entrada diaria', 'Daily input', 'Tageseingang', 'Apport quotidien', 'Ingresso giornaliero'],
+  'autonomia': ['Autonomía útil', 'Usable autonomy', 'Nutzbare Autonomie', 'Autonomie utile', 'Autonomia utile'],
+  'cobertura': [
+    'Cobertura de la energía generada',
+    'Coverage by generated energy',
+    'Abdeckung durch erzeugte Energie',
+    "Couverture par l'énergie produite",
+    "Copertura dell'energia generata",
+  ],
+  'infinito': ['Infinito (∞)', 'Infinite (∞)', 'Unendlich (∞)', 'Infinie (∞)', 'Infinita (∞)'],
+  'dias': ['{0} días', '{0} days', '{0} Tage', '{0} jours', '{0} giorni'],
+  'sobran': [
+    '¡Sistema autosuficiente! Sobran {0} Wh/día',
+    'Self-sufficient system! {0} Wh/day to spare',
+    'Autarkes System! {0} Wh/Tag übrig',
+    'Système autosuffisant ! {0} Wh/jour en surplus',
+    'Sistema autosufficiente! Avanzano {0} Wh/giorno',
+  ],
+  'deficit_txt': [
+    'Déficit energético diario de {0} Wh',
+    'Daily energy deficit of {0} Wh',
+    'Tägliches Energiedefizit von {0} Wh',
+    'Déficit énergétique quotidien de {0} Wh',
+    'Deficit energetico giornaliero di {0} Wh',
+  ],
+  'tipo_bat': ['Tipo de batería', 'Battery type', 'Batterietyp', 'Type de batterie', 'Tipo di batteria'],
+  'util_pct': [
+    '{0}  ·  {1}% útil',
+    '{0}  ·  {1}% usable',
+    '{0}  ·  {1}% nutzbar',
+    '{0}  ·  {1}% utilisable',
+    '{0}  ·  {1}% utilizzabile',
+  ],
+  'bat_litio': ['Litio (LiFePO4)', 'Lithium (LiFePO4)', 'Lithium (LiFePO4)', 'Lithium (LiFePO4)', 'Litio (LiFePO4)'],
+  'bat_agm': ['AGM', 'AGM', 'AGM', 'AGM', 'AGM'],
+  'bat_gel': ['Gel', 'Gel', 'Gel', 'Gel', 'Gel'],
+  'bat_plomo': [
+    'Ácido-Plomo / Estándar',
+    'Lead-acid / Standard',
+    'Blei-Säure / Standard',
+    'Plomb-acide / Standard',
+    'Piombo-acido / Standard',
+  ],
+  'cap_bat': ['Capacidad batería', 'Battery capacity', 'Batteriekapazität', 'Capacité de la batterie', 'Capacità batteria'],
+  'paneles_sol': ['Paneles solares', 'Solar panels', 'Solarpanels', 'Panneaux solaires', 'Pannelli solari'],
+  'pot_paneles': ['Potencia paneles', 'Panel power', 'Panelleistung', 'Puissance des panneaux', 'Potenza pannelli'],
+  'horas_sol': [
+    'Horas de sol pico',
+    'Peak sun hours',
+    'Spitzensonnenstunden',
+    'Heures de soleil de pointe',
+    'Ore di sole di picco',
+  ],
+  'h_dia': ['h/día', 'h/day', 'h/Tag', 'h/jour', 'h/giorno'],
+  'booster_alt': ['Booster alternador', 'Alternator booster', 'Lichtmaschinen-Booster', 'Booster alternateur', 'Booster alternatore'],
+  'int_booster': ['Intensidad booster', 'Booster current', 'Booster-Strom', 'Intensité du booster', 'Corrente booster'],
+  'h_cond': ['Horas de conducción', 'Driving hours', 'Fahrstunden', 'Heures de conduite', 'Ore di guida'],
+  'toma230': [
+    'Toma exterior 230V (Camping)',
+    'External 230V hookup (campsite)',
+    'Externer 230V-Anschluss (Campingplatz)',
+    'Prise extérieure 230V (camping)',
+    'Presa esterna 230V (campeggio)',
+  ],
+  'carg230': ['Cargador 230V', '230V charger', '230V-Ladegerät', 'Chargeur 230V', 'Caricatore 230V'],
+  'h_230': [
+    'Horas conectado a 230V',
+    'Hours connected to 230V',
+    'Stunden am 230V-Anschluss',
+    'Heures branché en 230V',
+    'Ore collegato a 230V',
+  ],
+  'sin_cons': [
+    'No hay consumidores. Añade el primero abajo.',
+    'No appliances. Add the first one below.',
+    'Keine Verbraucher. Füge unten den ersten hinzu.',
+    'Aucun appareil. Ajoutez le premier ci-dessous.',
+    'Nessun apparecchio. Aggiungi il primo qui sotto.',
+  ],
+  'w_h': [
+    '{0} W · {1} h/día',
+    '{0} W · {1} h/day',
+    '{0} W · {1} h/Tag',
+    '{0} W · {1} h/jour',
+    '{0} W · {1} h/giorno',
+  ],
+  'frecuentes': ['Aparatos frecuentes', 'Common appliances', 'Häufige Geräte', 'Appareils courants', 'Apparecchi comuni'],
+  'nombre_ap': [
+    'Nombre del aparato',
+    'Appliance name',
+    'Name des Geräts',
+    "Nom de l'appareil",
+    "Nome dell'apparecchio",
+  ],
+  'anadir_lista': [
+    'Añadir a la lista',
+    'Add to the list',
+    'Zur Liste hinzufügen',
+    'Ajouter à la liste',
+    'Aggiungi alla lista',
+  ],
+  'd_nevera': [
+    'Nevera de compresor',
+    'Compressor fridge',
+    'Kompressor-Kühlschrank',
+    'Réfrigérateur à compresseur',
+    'Frigorifero a compressore',
+  ],
+  'd_calef': [
+    'Calefacción estacionaria',
+    'Parking heater',
+    'Standheizung',
+    'Chauffage stationnaire',
+    'Riscaldamento stazionario',
+  ],
+  'd_luces': [
+    'Luces LED y USB',
+    'LED lights and USB',
+    'LED-Lichter und USB',
+    'Lumières LED et USB',
+    'Luci LED e USB',
+  ],
+  'p_tv': ['TV 12V', 'TV 12V', 'TV 12V', 'TV 12V', 'TV 12V'],
+  'p_portatil': ['Portátil', 'Laptop', 'Laptop', 'Ordinateur portable', 'Portatile'],
+  'p_bomba': ['Bomba de agua', 'Water pump', 'Wasserpumpe', 'Pompe à eau', "Pompa dell'acqua"],
+  'p_vent': ['Ventilador', 'Fan', 'Ventilator', 'Ventilateur', 'Ventilatore'],
+  'p_router': ['Router 4G', 'Router 4G', 'Router 4G', 'Routeur 4G', 'Router 4G'],
+  'p_cargador': [
+    'Cargador móvil',
+    'Phone charger',
+    'Handy-Ladegerät',
+    'Chargeur de téléphone',
+    'Caricabatterie telefono',
+  ],
+  'carga': ['CARGA {0} %', 'CHARGE {0} %', 'LADUNG {0} %', 'CHARGE {0} %', 'CARICA {0} %'],
+  'wh_utiles': [
+    '{0} Wh útiles · al final del día',
+    '{0} Wh usable · at end of day',
+    '{0} Wh nutzbar · am Tagesende',
+    '{0} Wh utiles · en fin de journée',
+    '{0} Wh utili · a fine giornata',
+  ],
+};
+
+/// Aparatos de serie de versiones anteriores (guardados con su nombre en
+/// español): se reconocen para que se traduzcan al cambiar de idioma.
+const Map<String, String> _claveDeSerie = {
+  'Nevera de compresor': 'd_nevera',
+  'Calefacción estacionaria': 'd_calef',
+  'Luces LED y USB': 'd_luces',
+};
+
+/// Tipos de batería: la clave guardada es siempre la española.
+const Map<String, String> _bateriaClave = {
+  'Litio (LiFePO4)': 'bat_litio',
+  'AGM': 'bat_agm',
+  'Gel': 'bat_gel',
+  'Ácido-Plomo / Estándar': 'bat_plomo',
+};
+
+String _bateriaTxt(String t) {
+  final k = _bateriaClave[t];
+  return k == null ? t : tr(_tx, k);
 }
 
 // ---------------------------------------------------------------------------
@@ -51,7 +368,10 @@ class CamperSolarApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return AnimatedBuilder(
+      animation: IdiomaService.instance,
+      builder: (context, _) => MaterialApp(
+      key: ValueKey(IdiomaService.instance.code),
       title: 'CamperPro',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -76,6 +396,7 @@ class CamperSolarApp extends StatelessWidget {
         ),
       ),
       home: const MainShell(),
+      ),
     );
   }
 }
@@ -122,31 +443,31 @@ class _MainShellState extends State<MainShell> {
         backgroundColor: kCard,
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.solar_power_outlined),
             selectedIcon: Icon(Icons.solar_power),
-            label: 'Energía',
+            label: tr(_tx, 'tab_energia'),
           ),
           NavigationDestination(
             icon: Icon(Icons.straighten),
             selectedIcon: Icon(Icons.straighten),
-            label: 'Inclinómetro',
+            label: tr(_tx, 'tab_incl'),
           ),
           NavigationDestination(
             icon: Icon(Icons.place_outlined),
             selectedIcon: Icon(Icons.place),
-            label: 'Lugares',
+            label: tr(_tx, 'tab_lugares'),
           ),
           NavigationDestination(
             icon: Icon(Icons.wb_sunny_outlined),
             selectedIcon: Icon(Icons.wb_sunny),
-            label: 'Sol',
+            label: tr(_tx, 'tab_sol'),
           ),
           NavigationDestination(
             icon: Icon(Icons.fact_check_outlined),
             selectedIcon: Icon(Icons.fact_check),
-            label: 'Checklist',
+            label: tr(_tx, 'tab_check'),
           ),
         ],
       ),
@@ -192,18 +513,18 @@ class _CamperHomePageState extends State<CamperHomePage>
   };
 
   final List<Appliance> consumers = [
-    Appliance('Nevera de compresor', 45, 24),
-    Appliance('Calefacción estacionaria', 40, 8),
-    Appliance('Luces LED y USB', 15, 5),
+    Appliance('Nevera de compresor', 45, 24, clave: 'd_nevera'),
+    Appliance('Calefacción estacionaria', 40, 8, clave: 'd_calef'),
+    Appliance('Luces LED y USB', 15, 5, clave: 'd_luces'),
   ];
 
   final List<Appliance> presets = [
-    Appliance('TV 12V', 30, 3),
-    Appliance('Portátil', 60, 4),
-    Appliance('Bomba de agua', 60, 0.5),
-    Appliance('Ventilador', 20, 6),
-    Appliance('Router 4G', 10, 24),
-    Appliance('Cargador móvil', 10, 3),
+    Appliance('TV 12V', 30, 3, clave: 'p_tv'),
+    Appliance('Portátil', 60, 4, clave: 'p_portatil'),
+    Appliance('Bomba de agua', 60, 0.5, clave: 'p_bomba'),
+    Appliance('Ventilador', 20, 6, clave: 'p_vent'),
+    Appliance('Router 4G', 10, 24, clave: 'p_router'),
+    Appliance('Cargador móvil', 10, 3, clave: 'p_cargador'),
   ];
 
   final TextEditingController _nameController = TextEditingController();
@@ -263,8 +584,10 @@ class _CamperHomePageState extends State<CamperHomePage>
             final n = e['n'];
             final p = e['p'];
             final h = e['h'];
+            final k = e['k'];
             if (n is String && p is num && h is num) {
-              loaded.add(Appliance(n, p.toDouble(), h.toDouble()));
+              loaded.add(Appliance(n, p.toDouble(), h.toDouble(),
+                  clave: k is String ? k : _claveDeSerie[n]));
             }
           }
         }
@@ -315,7 +638,13 @@ class _CamperHomePageState extends State<CamperHomePage>
           'shoreHours': shoreHours,
           'batteryType': batteryType,
           'consumers': [
-            for (final c in consumers) {'n': c.name, 'p': c.power, 'h': c.hours}
+            for (final c in consumers)
+              {
+                'n': c.name,
+                'p': c.power,
+                'h': c.hours,
+                if (c.clave != null) 'k': c.clave,
+              }
           ],
         }),
       );
@@ -339,8 +668,8 @@ class _CamperHomePageState extends State<CamperHomePage>
         hours < 0 ||
         hours > 24) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Revisa los datos: nombre, potencia (W) y horas (0-24).'),
+        SnackBar(
+          content: Text(tr(_tx, 'revisa')),
         ),
       );
       return;
@@ -362,31 +691,31 @@ class _CamperHomePageState extends State<CamperHomePage>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: kCard,
-        title: Text(c.name),
+        title: Text(c.etiqueta),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: p,
               keyboardType: numKeyboard,
-              decoration: const InputDecoration(labelText: 'Potencia (W)'),
+              decoration: InputDecoration(labelText: tr(_tx, 'pot_w')),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: h,
               keyboardType: numKeyboard,
-              decoration: const InputDecoration(labelText: 'Horas de uso al día'),
+              decoration: InputDecoration(labelText: tr(_tx, 'horas_uso')),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            child: Text(tr(_tx, 'cancelar')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Guardar'),
+            child: Text(tr(_tx, 'guardar')),
           ),
         ],
       ),
@@ -438,7 +767,7 @@ class _CamperHomePageState extends State<CamperHomePage>
 
     return Scaffold(
       appBar: AppBar(
-        actions: const [PremiumButton()],
+        actions: const [IdiomaButton(), PremiumButton()],
         backgroundColor: kCard,
         title: Row(
           children: [
@@ -488,13 +817,13 @@ class _CamperHomePageState extends State<CamperHomePage>
               const SizedBox(height: 12),
               _buildPdfCard(),
               const SizedBox(height: 24),
-              _sectionTitle('Configuración del sistema', Icons.tune),
+              _sectionTitle(tr(_tx, 'sec_config'), Icons.tune),
               _buildConfigCard(),
               const SizedBox(height: 24),
-              _sectionTitle('Consumidores conectados', Icons.power),
+              _sectionTitle(tr(_tx, 'sec_consum'), Icons.power),
               _buildConsumerList(dailyConsumption),
               const SizedBox(height: 24),
-              _sectionTitle('Añadir consumidor', Icons.add_circle_outline),
+              _sectionTitle(tr(_tx, 'sec_add'), Icons.add_circle_outline),
               _buildAddCard(),
               const SizedBox(height: 24),
             ],
@@ -509,7 +838,7 @@ class _CamperHomePageState extends State<CamperHomePage>
   // -------------------------------------------------------------------------
   DatosInforme _datosInforme() {
     return DatosInforme(
-      tipoBateria: batteryType,
+      tipoBateria: _bateriaTxt(batteryType),
       capacidadAh: batteryCapacity,
       profundidadUtil: batteryEfficiencyMap[batteryType] ?? 0.5,
       solar: enableSolar,
@@ -522,7 +851,7 @@ class _CamperHomePageState extends State<CamperHomePage>
       cargadorA: shorePowerAmps,
       horas230: shoreHours,
       consumidores: [
-        for (final c in consumers) InformeConsumidor(c.name, c.power, c.hours),
+        for (final c in consumers) InformeConsumidor(c.etiqueta, c.power, c.hours),
       ],
     );
   }
@@ -542,13 +871,13 @@ class _CamperHomePageState extends State<CamperHomePage>
             const SizedBox(height: 8),
             ListTile(
               leading: const Icon(Icons.share, color: kBlue),
-              title: const Text('Compartir o guardar el PDF'),
-              subtitle: const Text('WhatsApp, correo, Drive, Archivos...'),
+              title: Text(tr(_tx, 'pdf_compartir')),
+              subtitle: Text(tr(_tx, 'pdf_compartir_sub')),
               onTap: () => Navigator.pop(ctx, 'compartir'),
             ),
             ListTile(
               leading: const Icon(Icons.print, color: kAmber),
-              title: const Text('Vista previa o imprimir'),
+              title: Text(tr(_tx, 'pdf_vista')),
               onTap: () => Navigator.pop(ctx, 'vista'),
             ),
             const SizedBox(height: 8),
@@ -571,7 +900,7 @@ class _CamperHomePageState extends State<CamperHomePage>
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se ha podido crear el PDF.')),
+        SnackBar(content: Text(tr(_tx, 'pdf_error'))),
       );
     }
   }
@@ -610,16 +939,16 @@ class _CamperHomePageState extends State<CamperHomePage>
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Informe en PDF',
+                      Text(tr(_tx, 'pdf_titulo'),
                           style: TextStyle(
                               fontWeight: FontWeight.bold, fontSize: 15)),
                       SizedBox(height: 2),
                       Text(
-                        'Resumen de tu instalación para compartir o imprimir.',
+                        tr(_tx, 'pdf_sub'),
                         style:
                             TextStyle(color: Colors.white70, fontSize: 12),
                       ),
@@ -663,17 +992,16 @@ class _CamperHomePageState extends State<CamperHomePage>
               child: const Icon(Icons.local_parking, color: kAmber, size: 26),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Nivelar al aparcar',
+                  Text(tr(_tx, 'nivelar_t'),
                       style: TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 15)),
                   SizedBox(height: 2),
                   Text(
-                    'Mide la inclinación con el móvil y te dice cuántos cm '
-                    'calzar cada rueda.',
+                    tr(_tx, 'nivelar_s'),
                     style: TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                 ],
@@ -745,14 +1073,14 @@ class _CamperHomePageState extends State<CamperHomePage>
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Esquema energético animado',
+                    Text(tr(_tx, 'esq_t'),
                         style: TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 16)),
-                    Text('Flujos en tiempo real con fuentes configuradas',
+                    Text(tr(_tx, 'esq_s'),
                         style: TextStyle(color: Colors.white60, fontSize: 11)),
                   ],
                 ),
@@ -775,7 +1103,7 @@ class _CamperHomePageState extends State<CamperHomePage>
                         color: statusColor,
                         size: 14),
                     const SizedBox(width: 4),
-                    Text(isSelfSufficient ? 'Autosuficiente' : 'Déficit',
+                    Text(isSelfSufficient ? tr(_tx, 'autosuf') : tr(_tx, 'deficit'),
                         style: TextStyle(
                             color: statusColor,
                             fontSize: 12,
@@ -791,7 +1119,7 @@ class _CamperHomePageState extends State<CamperHomePage>
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('BATERÍA ${batteryType.toUpperCase()}',
+              Text(tr(_tx, 'bateria_up', [_bateriaTxt(batteryType).toUpperCase()]),
                   style: const TextStyle(
                       color: kBlue,
                       fontSize: 11,
@@ -804,7 +1132,7 @@ class _CamperHomePageState extends State<CamperHomePage>
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: op(kAmber, 0.4)),
                 ),
-                child: Text('Entrada: +${totalInput.toInt()} Wh/día',
+                child: Text(tr(_tx, 'entrada_dia', [totalInput.toInt()]),
                     style: const TextStyle(
                         color: kAmber,
                         fontSize: 11,
@@ -853,7 +1181,7 @@ class _CamperHomePageState extends State<CamperHomePage>
                               const Icon(Icons.wb_sunny,
                                   color: kAmber, size: 13),
                               const SizedBox(width: 4),
-                              Text('${fmt(sunHours)} h sol',
+                              Text(tr(_tx, 'h_sol', [fmt(sunHours)]),
                                   style: const TextStyle(
                                       color: kAmber,
                                       fontSize: 10,
@@ -889,8 +1217,9 @@ class _CamperHomePageState extends State<CamperHomePage>
                       child: _chip(
                         Text(
                           enableSolar
-                              ? 'PANELES ${solarPanels.toInt()} W\n+${dailySolar.toInt()} Wh/d'
-                              : 'PANELES APAGADOS',
+                              ? tr(_tx, 'paneles_chip',
+                                  [solarPanels.toInt(), dailySolar.toInt()])
+                              : tr(_tx, 'paneles_off'),
                           textAlign: TextAlign.right,
                           style: TextStyle(
                               color: enableSolar ? kAmber : Colors.white38,
@@ -908,18 +1237,18 @@ class _CamperHomePageState extends State<CamperHomePage>
           const SizedBox(height: 12),
           Row(
             children: [
-              _metricBox('Batería', '${totalBatteryWh.toInt()} Wh', kGreen),
+              _metricBox(tr(_tx, 'm_bateria'), '${totalBatteryWh.toInt()} Wh', kGreen),
               const SizedBox(width: 6),
-              _metricBox('Solar/día',
+              _metricBox(tr(_tx, 'm_solar'),
                   enableSolar ? '+${dailySolar.toInt()} Wh' : '0 Wh', kAmber),
               const SizedBox(width: 6),
               _metricBox(
-                  'Booster/día',
+                  tr(_tx, 'm_booster'),
                   enableBooster ? '+${dailyAlternator.toInt()} Wh' : '0 Wh',
                   kBlue),
               const SizedBox(width: 6),
               _metricBox(
-                  '230V/día',
+                  tr(_tx, 'm_230'),
                   enableShore230 ? '+${dailyShore.toInt()} Wh' : '0 Wh',
                   Colors.purpleAccent),
             ],
@@ -967,8 +1296,8 @@ class _CamperHomePageState extends State<CamperHomePage>
     final barColor = coverage >= 1 ? kGreen : (coverage >= 0.7 ? kAmber : kRed);
 
     final autoText = autonomyDays < 0
-        ? 'Infinito (∞)'
-        : '${autonomyDays.toStringAsFixed(1)} días';
+        ? tr(_tx, 'infinito')
+        : tr(_tx, 'dias', [autonomyDays.toStringAsFixed(1)]);
     final autoColor = autonomyDays < 0
         ? kGreen
         : (autonomyDays >= 2 ? kGreen : (autonomyDays >= 1 ? kAmber : kRed));
@@ -987,7 +1316,7 @@ class _CamperHomePageState extends State<CamperHomePage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Resumen de autonomía y balance',
+          Text(tr(_tx, 'res_t'),
               style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -995,18 +1324,18 @@ class _CamperHomePageState extends State<CamperHomePage>
           const SizedBox(height: 12),
           Row(
             children: [
-              _bigStat('Consumo diario', '${dailyConsumption.toInt()} Wh',
+              _bigStat(tr(_tx, 'consumo_d'), '${dailyConsumption.toInt()} Wh',
                   Colors.white),
               _bigStat(
-                  'Entrada diaria', '${totalInput.toInt()} Wh', Colors.white),
-              _bigStat('Autonomía útil', autoText, autoColor),
+                  tr(_tx, 'entrada_d'), '${totalInput.toInt()} Wh', Colors.white),
+              _bigStat(tr(_tx, 'autonomia'), autoText, autoColor),
             ],
           ),
           const SizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Cobertura de la energía generada',
+              Text(tr(_tx, 'cobertura'),
                   style: TextStyle(color: Colors.white70, fontSize: 12)),
               Text('${(coverage * 100).toInt()} %',
                   style: const TextStyle(
@@ -1039,8 +1368,8 @@ class _CamperHomePageState extends State<CamperHomePage>
                 Expanded(
                   child: Text(
                     netBalance >= 0
-                        ? '¡Sistema autosuficiente! Sobran ${netBalance.toInt()} Wh/día'
-                        : 'Déficit energético diario de ${netBalance.abs().toInt()} Wh',
+                        ? tr(_tx, 'sobran', [netBalance.toInt()])
+                        : tr(_tx, 'deficit_txt', [netBalance.abs().toInt()]),
                     style: TextStyle(
                         color: netBalance >= 0 ? kGreen : Colors.orangeAccent,
                         fontWeight: FontWeight.bold),
@@ -1078,7 +1407,7 @@ class _CamperHomePageState extends State<CamperHomePage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Tipo de batería',
+          Text(tr(_tx, 'tipo_bat'),
               style: TextStyle(color: Colors.white70)),
           const SizedBox(height: 6),
           Container(
@@ -1096,8 +1425,10 @@ class _CamperHomePageState extends State<CamperHomePage>
               items: batteryEfficiencyMap.keys
                   .map((t) => DropdownMenuItem<String>(
                         value: t,
-                        child: Text(
-                            '$t  ·  ${(batteryEfficiencyMap[t]! * 100).toInt()}% útil'),
+                        child: Text(tr(_tx, 'util_pct', [
+                          _bateriaTxt(t),
+                          (batteryEfficiencyMap[t]! * 100).toInt()
+                        ])),
                       ))
                   .toList(),
               onChanged: (v) {
@@ -1106,7 +1437,7 @@ class _CamperHomePageState extends State<CamperHomePage>
             ),
           ),
           const SizedBox(height: 12),
-          _slider(Icons.battery_charging_full, 'Capacidad batería', 'Ah',
+          _slider(Icons.battery_charging_full, tr(_tx, 'cap_bat'), 'Ah',
               batteryCapacity, 50, 400, 5,
               (v) => _update(() => batteryCapacity = v)),
           const Divider(height: 24, color: Colors.white12),
@@ -1114,8 +1445,8 @@ class _CamperHomePageState extends State<CamperHomePage>
             children: [
               const Icon(Icons.solar_power, color: kAmber, size: 20),
               const SizedBox(width: 8),
-              const Expanded(
-                  child: Text('Paneles solares',
+              Expanded(
+                  child: Text(tr(_tx, 'paneles_sol'),
                       style: TextStyle(fontWeight: FontWeight.bold))),
               Switch(
                 value: enableSolar,
@@ -1125,9 +1456,9 @@ class _CamperHomePageState extends State<CamperHomePage>
             ],
           ),
           if (enableSolar) ...[
-            _slider(Icons.wb_sunny, 'Potencia paneles', 'W', solarPanels, 50,
+            _slider(Icons.wb_sunny, tr(_tx, 'pot_paneles'), 'W', solarPanels, 50,
                 1000, 25, (v) => _update(() => solarPanels = v)),
-            _slider(Icons.access_time, 'Horas de sol pico', 'h/día', sunHours,
+            _slider(Icons.access_time, tr(_tx, 'horas_sol'), tr(_tx, 'h_dia'), sunHours,
                 1, 8, 0.5, (v) => _update(() => sunHours = v)),
           ],
           const Divider(height: 24, color: Colors.white12),
@@ -1135,8 +1466,8 @@ class _CamperHomePageState extends State<CamperHomePage>
             children: [
               const Icon(Icons.bolt, color: kBlue, size: 20),
               const SizedBox(width: 8),
-              const Expanded(
-                  child: Text('Booster alternador',
+              Expanded(
+                  child: Text(tr(_tx, 'booster_alt'),
                       style: TextStyle(fontWeight: FontWeight.bold))),
               Switch(
                 value: enableBooster,
@@ -1146,10 +1477,10 @@ class _CamperHomePageState extends State<CamperHomePage>
             ],
           ),
           if (enableBooster) ...[
-            _slider(Icons.electric_car, 'Intensidad booster', 'A',
+            _slider(Icons.electric_car, tr(_tx, 'int_booster'), 'A',
                 boosterAlternator, 0, 100, 5,
                 (v) => _update(() => boosterAlternator = v)),
-            _slider(Icons.timer, 'Horas de conducción', 'h/día', drivingHours,
+            _slider(Icons.timer, tr(_tx, 'h_cond'), tr(_tx, 'h_dia'), drivingHours,
                 0, 6, 0.5, (v) => _update(() => drivingHours = v)),
           ],
           const Divider(height: 24, color: Colors.white12),
@@ -1157,8 +1488,8 @@ class _CamperHomePageState extends State<CamperHomePage>
             children: [
               const Icon(Icons.power, color: Colors.purpleAccent, size: 20),
               const SizedBox(width: 8),
-              const Expanded(
-                  child: Text('Toma exterior 230V (Camping)',
+              Expanded(
+                  child: Text(tr(_tx, 'toma230'),
                       style: TextStyle(fontWeight: FontWeight.bold))),
               Switch(
                 value: enableShore230,
@@ -1168,10 +1499,10 @@ class _CamperHomePageState extends State<CamperHomePage>
             ],
           ),
           if (enableShore230) ...[
-            _slider(Icons.ev_station, 'Cargador 230V', 'A (12V)',
+            _slider(Icons.ev_station, tr(_tx, 'carg230'), 'A (12V)',
                 shorePowerAmps, 5, 50, 5,
                 (v) => _update(() => shorePowerAmps = v)),
-            _slider(Icons.timer_outlined, 'Horas conectado a 230V', 'h/día',
+            _slider(Icons.timer_outlined, tr(_tx, 'h_230'), tr(_tx, 'h_dia'),
                 shoreHours, 0, 24, 1, (v) => _update(() => shoreHours = v)),
           ],
         ],
@@ -1217,7 +1548,7 @@ class _CamperHomePageState extends State<CamperHomePage>
   Widget _buildConsumerList(double total) {
     if (consumers.isEmpty) {
       return _card(
-        child: const Text('No hay consumidores. Añade el primero abajo.',
+        child: Text(tr(_tx, 'sin_cons'),
             style: TextStyle(color: Colors.white60)),
       );
     }
@@ -1242,12 +1573,12 @@ class _CamperHomePageState extends State<CamperHomePage>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(consumers[i].name,
+                            Text(consumers[i].etiqueta,
                                 style: const TextStyle(
                                     fontWeight: FontWeight.bold)),
                             const SizedBox(height: 2),
                             Text(
-                              '${fmt(consumers[i].power)} W · ${fmt(consumers[i].hours)} h/día',
+                              tr(_tx, 'w_h', [fmt(consumers[i].power), fmt(consumers[i].hours)]),
                               style: const TextStyle(
                                   color: Colors.white60, fontSize: 12),
                             ),
@@ -1292,7 +1623,7 @@ class _CamperHomePageState extends State<CamperHomePage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Aparatos frecuentes',
+          Text(tr(_tx, 'frecuentes'),
               style: TextStyle(color: Colors.white70, fontSize: 12)),
           const SizedBox(height: 6),
           Wrap(
@@ -1301,9 +1632,9 @@ class _CamperHomePageState extends State<CamperHomePage>
             children: [
               for (final p in presets)
                 ActionChip(
-                  label: Text(p.name, style: const TextStyle(fontSize: 12)),
+                  label: Text(p.etiqueta, style: const TextStyle(fontSize: 12)),
                   onPressed: () {
-                    _nameController.text = p.name;
+                    _nameController.text = p.etiqueta;
                     _powerController.text = fmt(p.power);
                     _hoursController.text = fmt(p.hours);
                   },
@@ -1314,7 +1645,7 @@ class _CamperHomePageState extends State<CamperHomePage>
           TextField(
             controller: _nameController,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Nombre del aparato'),
+            decoration: InputDecoration(labelText: tr(_tx, 'nombre_ap')),
           ),
           const SizedBox(height: 10),
           Row(
@@ -1323,7 +1654,7 @@ class _CamperHomePageState extends State<CamperHomePage>
                 child: TextField(
                   controller: _powerController,
                   keyboardType: numKeyboard,
-                  decoration: const InputDecoration(labelText: 'Potencia (W)'),
+                  decoration: InputDecoration(labelText: tr(_tx, 'pot_w')),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1331,7 +1662,7 @@ class _CamperHomePageState extends State<CamperHomePage>
                 child: TextField(
                   controller: _hoursController,
                   keyboardType: numKeyboard,
-                  decoration: const InputDecoration(labelText: 'Horas al día'),
+                  decoration: InputDecoration(labelText: tr(_tx, 'horas_dia')),
                 ),
               ),
             ],
@@ -1342,7 +1673,7 @@ class _CamperHomePageState extends State<CamperHomePage>
             child: FilledButton.icon(
               onPressed: _addConsumer,
               icon: const Icon(Icons.add),
-              label: const Text('Añadir a la lista'),
+              label: Text(tr(_tx, 'anadir_lista')),
             ),
           ),
         ],
@@ -1812,9 +2143,9 @@ class CamperVanPainter extends CustomPainter {
       );
     }
 
-    _text(canvas, 'CARGA ${(soc * 100).round()} %', const Offset(185, 312), 11,
+    _text(canvas, tr(_tx, 'carga', [(soc * 100).round()]), const Offset(185, 312), 11,
         c);
-    _text(canvas, '${usableWh.toInt()} Wh útiles · al final del día',
+    _text(canvas, tr(_tx, 'wh_utiles', [usableWh.toInt()]),
         const Offset(185, 327), 8, Colors.white70);
   }
 
