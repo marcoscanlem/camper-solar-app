@@ -33,6 +33,9 @@ jobs:
       - name: Refresh Android Project Files
         run: flutter create . --platforms=android --org com.marcoscanlem --project-name camper_solar_app
 
+      - name: Set app name
+        run: sed -i 's/android:label="[^"]*"/android:label="CamperPro"/' android/app/src/main/AndroidManifest.xml
+
       - name: Add location permissions to AndroidManifest
         run: |
           python3 - <<'EOF'
