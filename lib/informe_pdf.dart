@@ -4,7 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-/// INFORME PDF CAMPER SOLAR PRO (función Premium)
+/// INFORME PDF CAMPERPRO (función Premium)
 ///
 /// Genera un PDF de una o dos páginas con el resumen de la instalación:
 /// balance energético, configuración del sistema y consumo de cada aparato.
@@ -260,8 +260,8 @@ pw.TableRow _filaCabecera(List<String> textos, List<bool> derecha) {
 Future<Uint8List> generarInformePdf(DatosInforme d) async {
   final doc = pw.Document(
     title: 'Informe de instalacion solar',
-    author: 'Camper Solar Pro',
-    creator: 'Camper Solar Pro',
+    author: 'CamperPro',
+    creator: 'CamperPro',
   );
 
   final autosuficiente = d.balance >= 0;
@@ -293,7 +293,7 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
             pw.Text(
-              'Generado con Camper Solar Pro',
+              'Generado con CamperPro',
               style: pw.TextStyle(fontSize: 8, color: _gris),
             ),
             pw.Text(
@@ -327,7 +327,7 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
                     ),
                     pw.SizedBox(height: 4),
                     pw.Text(
-                      'Camper Solar Pro',
+                      'CamperPro',
                       style: pw.TextStyle(fontSize: 11, color: _ambar),
                     ),
                   ],
