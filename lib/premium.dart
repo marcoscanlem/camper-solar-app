@@ -138,7 +138,7 @@ class PremiumPage extends StatelessWidget {
           backgroundColor: _kBg,
           appBar: AppBar(
             backgroundColor: _kCard,
-            title: const Text('Camper Solar Pro Premium',
+            title: const Text('CamperPro Premium',
                 style: TextStyle(fontWeight: FontWeight.bold)),
           ),
           body: SafeArea(
