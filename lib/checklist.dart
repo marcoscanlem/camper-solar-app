@@ -5,10 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// CHECKLIST CAMPER SOLAR PRO
+import 'idiomas.dart';
+
+/// CHECKLIST CAMPERPRO
 /// Dos listas de recordatorio: "Al salir" y "Al llegar".
 /// Se pueden marcar, editar, borrar cualquier tarea y crear tareas nuevas.
 /// Todo se guarda en el móvil.
+///
+/// Las tareas de serie se traducen al cambiar de idioma. Las que escribe el
+/// usuario se quedan tal como las escribió.
 
 // Colores de la app
 const Color _kCard = Color(0xFF1E293B);
@@ -18,66 +23,408 @@ const Color _kNaranja = Color(0xFFF97316);
 const Color _kVerde = Color(0xFF4ADE80);
 const Color _kAzul = Color(0xFF38BDF8);
 
+// ---------------------------------------------------------------------------
+// Textos en cinco idiomas: español, English, Deutsch, Français, Italiano
+// ---------------------------------------------------------------------------
+const Map<String, List<String>> _tx = {
+  // Tareas de serie: al salir
+  's1': [
+    'Cerrar claraboyas y ventanas',
+    'Close roof vents and windows',
+    'Dachluken und Fenster schließen',
+    'Fermer les lanterneaux et les fenêtres',
+    'Chiudere oblò e finestre',
+  ],
+  's2': [
+    'Cerrar la llave del gas',
+    'Turn off the gas valve',
+    'Gashahn schließen',
+    'Fermer le robinet du gaz',
+    'Chiudere il rubinetto del gas',
+  ],
+  's3': [
+    'Nevera en modo 12 V (si es trivalente)',
+    'Fridge on 12 V mode (if three-way)',
+    'Kühlschrank auf 12-V-Betrieb (bei Dreiwege-Modell)',
+    'Réfrigérateur en mode 12 V (si trimixte)',
+    'Frigorifero in modalità 12 V (se trivalente)',
+  ],
+  's4': [
+    'Bombonas bien sujetas',
+    'Gas bottles securely fastened',
+    'Gasflaschen gut gesichert',
+    'Bouteilles de gaz bien fixées',
+    'Bombole ben fissate',
+  ],
+  's5': [
+    'Moto o bicicletas sujetas (si se llevan)',
+    'Motorbike or bicycles secured (if carried)',
+    'Motorrad oder Fahrräder gesichert (falls dabei)',
+    'Moto ou vélos bien fixés (si transportés)',
+    'Moto o biciclette fissate (se trasportate)',
+  ],
+  's6': [
+    'Cuñas y calzos recogidos',
+    'Levelling ramps and wheel chocks stowed',
+    'Auffahrkeile und Unterlegkeile verstaut',
+    'Cales et cales de roue rangées',
+    'Cunei e ferma-ruote riposti',
+  ],
+  's7': [
+    'Cable de 230 V desconectado y recogido',
+    '230 V cable disconnected and stowed',
+    '230-V-Kabel abgesteckt und verstaut',
+    'Câble 230 V débranché et rangé',
+    'Cavo 230 V scollegato e riposto',
+  ],
+  's8': [
+    'Toldo, mesa y sillas recogidos',
+    'Awning, table and chairs packed away',
+    'Markise, Tisch und Stühle eingepackt',
+    'Store, table et chaises rangés',
+    'Veranda, tavolo e sedie riposti',
+  ],
+  's9': [
+    'Escalón recogido',
+    'Step retracted',
+    'Trittstufe eingefahren',
+    'Marchepied rentré',
+    'Gradino rientrato',
+  ],
+  's10': [
+    'Armarios, cajones y nevera cerrados',
+    'Cupboards, drawers and fridge closed',
+    'Schränke, Schubladen und Kühlschrank geschlossen',
+    'Placards, tiroirs et réfrigérateur fermés',
+    'Armadi, cassetti e frigorifero chiusi',
+  ],
+  's11': [
+    'Objetos sueltos guardados',
+    'Loose items stowed',
+    'Lose Gegenstände verstaut',
+    'Objets en vrac rangés',
+    'Oggetti sciolti riposti',
+  ],
+  's12': [
+    'Bomba de agua y calefacción apagadas',
+    'Water pump and heating off',
+    'Wasserpumpe und Heizung aus',
+    "Pompe à eau et chauffage éteints",
+    "Pompa dell'acqua e riscaldamento spenti",
+  ],
+  // Tareas de serie: al llegar
+  'l1': [
+    'Freno de mano puesto y marcha metida',
+    'Handbrake on and in gear',
+    'Handbremse angezogen und Gang eingelegt',
+    'Frein à main serré et vitesse enclenchée',
+    'Freno a mano inserito e marcia innestata',
+  ],
+  'l2': [
+    'Calzar y nivelar (usa el inclinómetro)',
+    'Chock and level (use the inclinometer)',
+    'Unterlegen und ausrichten (Neigungsmesser nutzen)',
+    "Caler et mettre à niveau (utilisez l'inclinomètre)",
+    "Calzare e livellare (usa l'inclinometro)",
+  ],
+  'l3': [
+    'Conectar el cable de 230 V (si hay toma)',
+    'Connect the 230 V cable (if there is a hookup)',
+    '230-V-Kabel anschließen (falls Anschluss vorhanden)',
+    'Brancher le câble 230 V (si prise disponible)',
+    'Collegare il cavo 230 V (se c\'è la presa)',
+  ],
+  'l4': [
+    'Abrir la llave del gas',
+    'Open the gas valve',
+    'Gashahn öffnen',
+    'Ouvrir le robinet du gaz',
+    'Aprire il rubinetto del gas',
+  ],
+  'l5': [
+    'Nevera: pasar de 12 V a gas o 230 V',
+    'Fridge: switch from 12 V to gas or 230 V',
+    'Kühlschrank: von 12 V auf Gas oder 230 V umstellen',
+    'Réfrigérateur : passer du 12 V au gaz ou au 230 V',
+    'Frigorifero: passare da 12 V a gas o 230 V',
+  ],
+  'l6': [
+    'Abrir claraboyas para ventilar',
+    'Open roof vents to ventilate',
+    'Dachluken zum Lüften öffnen',
+    'Ouvrir les lanterneaux pour aérer',
+    'Aprire gli oblò per ventilare',
+  ],
+  'l7': [
+    'Comprobar el agua limpia y conectar la bomba',
+    'Check the fresh water and switch on the pump',
+    'Frischwasser prüfen und Pumpe einschalten',
+    "Vérifier l'eau propre et brancher la pompe",
+    "Controllare l'acqua pulita e collegare la pompa",
+  ],
+  'l8': [
+    'Sacar el escalón',
+    'Extend the step',
+    'Trittstufe ausfahren',
+    'Sortir le marchepied',
+    'Estrarre il gradino',
+  ],
+  'l9': [
+    'Revisar la batería de servicio',
+    'Check the leisure battery',
+    'Aufbaubatterie prüfen',
+    'Vérifier la batterie cellule',
+    'Controllare la batteria servizi',
+  ],
+  // Pantalla
+  'tarea': ['Tarea', 'Task', 'Aufgabe', 'Tâche', 'Attività'],
+  'cancelar': ['Cancelar', 'Cancel', 'Abbrechen', 'Annuler', 'Annulla'],
+  'anadir': ['Añadir', 'Add', 'Hinzufügen', 'Ajouter', 'Aggiungi'],
+  'guardar': ['Guardar', 'Save', 'Speichern', 'Enregistrer', 'Salva'],
+  'nueva_salir': [
+    'Nueva tarea al salir',
+    'New task when leaving',
+    'Neue Aufgabe vor der Abfahrt',
+    'Nouvelle tâche au départ',
+    'Nuova attività alla partenza',
+  ],
+  'nueva_llegar': [
+    'Nueva tarea al llegar',
+    'New task on arrival',
+    'Neue Aufgabe bei der Ankunft',
+    "Nouvelle tâche à l'arrivée",
+    "Nuova attività all'arrivo",
+  ],
+  'editar_tarea': ['Editar tarea', 'Edit task', 'Aufgabe bearbeiten', 'Modifier la tâche', 'Modifica attività'],
+  'rest_salir': [
+    'Restaurar la lista "Al salir"',
+    'Restore the "Leaving" list',
+    'Liste „Abfahrt“ wiederherstellen',
+    'Restaurer la liste « Au départ »',
+    'Ripristina la lista "Alla partenza"',
+  ],
+  'rest_llegar': [
+    'Restaurar la lista "Al llegar"',
+    'Restore the "Arriving" list',
+    'Liste „Ankunft“ wiederherstellen',
+    'Restaurer la liste « À l\'arrivée »',
+    'Ripristina la lista "All\'arrivo"',
+  ],
+  'rest_aviso': [
+    'Se borrarán tus cambios y volverá la lista original.',
+    'Your changes will be deleted and the original list will return.',
+    'Deine Änderungen werden gelöscht und die Originalliste kehrt zurück.',
+    "Vos modifications seront supprimées et la liste d'origine reviendra.",
+    'Le tue modifiche verranno cancellate e tornerà la lista originale.',
+  ],
+  'restaurar': ['Restaurar', 'Restore', 'Wiederherstellen', 'Restaurer', 'Ripristina'],
+  'borrada': [
+    'Tarea borrada: {0}',
+    'Task deleted: {0}',
+    'Aufgabe gelöscht: {0}',
+    'Tâche supprimée : {0}',
+    'Attività eliminata: {0}',
+  ],
+  'deshacer': ['Deshacer', 'Undo', 'Rückgängig', 'Annuler', 'Annulla'],
+  'al_salir': ['Al salir', 'Leaving', 'Abfahrt', 'Au départ', 'Alla partenza'],
+  'al_llegar': ['Al llegar', 'Arriving', 'Ankunft', "À l'arrivée", "All'arrivo"],
+  'todo_listo': ['¡Todo listo!', 'All set!', 'Alles bereit!', 'Tout est prêt !', 'Tutto pronto!'],
+  'a_rodar': ['¡A rodar!', "Let's roll!", 'Los geht’s!', 'En route !', 'Si parte!'],
+  'llegamos': ['¡Llegamos!', "We're here!", 'Wir sind da!', 'On est arrivés !', 'Siamo arrivati!'],
+  'buen_viaje': ['Buen viaje.', 'Have a good trip.', 'Gute Reise.', 'Bon voyage.', 'Buon viaggio.'],
+  'disfrutar': [
+    'A disfrutar del sitio.',
+    'Enjoy the spot.',
+    'Viel Spaß am Stellplatz.',
+    "Profitez de l'endroit.",
+    'Buon soggiorno.',
+  ],
+  'repasa': [
+    'Repasa todo antes de arrancar.',
+    'Check everything before you set off.',
+    'Alles vor der Abfahrt prüfen.',
+    'Vérifiez tout avant de démarrer.',
+    'Controlla tutto prima di partire.',
+  ],
+  'deja_punto': [
+    'Deja todo a punto en el sitio.',
+    'Get everything ready at the spot.',
+    'Alles am Stellplatz vorbereiten.',
+    "Préparez tout sur l'emplacement.",
+    'Prepara tutto nella piazzola.',
+  ],
+  'hechas': ['hechas', 'done', 'erledigt', 'faites', 'fatte'],
+  'de_nuevo': ['Empezar de nuevo', 'Start over', 'Neu beginnen', 'Recommencer', 'Ricomincia'],
+  'editar_borrar': ['Editar o borrar', 'Edit or delete', 'Bearbeiten oder löschen', 'Modifier ou supprimer', 'Modifica o elimina'],
+  'editar_texto': ['Editar texto', 'Edit text', 'Text bearbeiten', 'Modifier le texte', 'Modifica testo'],
+  'borrar_tarea': ['Borrar tarea', 'Delete task', 'Aufgabe löschen', 'Supprimer la tâche', 'Elimina attività'],
+  'titulo': ['Checklist', 'Checklist', 'Checkliste', 'Check-list', 'Checklist'],
+  'desmarcar': ['Desmarcar todo', 'Uncheck all', 'Alle abwählen', 'Tout décocher', 'Deseleziona tutto'],
+  'rest_lista': [
+    'Restaurar lista original',
+    'Restore original list',
+    'Originalliste wiederherstellen',
+    "Restaurer la liste d'origine",
+    'Ripristina lista originale',
+  ],
+  'nueva_tarea': ['Nueva tarea', 'New task', 'Neue Aufgabe', 'Nouvelle tâche', 'Nuova attività'],
+  'sin_tareas': [
+    'No hay tareas. Pulsa «Nueva tarea» para añadir la primera o restaura la lista original desde el menú.',
+    'No tasks. Tap "New task" to add the first one or restore the original list from the menu.',
+    'Keine Aufgaben. Tippe auf „Neue Aufgabe“, um die erste hinzuzufügen, oder stelle die Originalliste im Menü wieder her.',
+    'Aucune tâche. Appuyez sur « Nouvelle tâche » pour ajouter la première ou restaurez la liste d\'origine depuis le menu.',
+    'Nessuna attività. Tocca "Nuova attività" per aggiungere la prima o ripristina la lista originale dal menu.',
+  ],
+  'ayuda': [
+    'Toca una tarea para marcarla. Con los tres puntos puedes editarla o borrarla (también deslizándola hacia la izquierda). Tus cambios se guardan solos.',
+    'Tap a task to check it. With the three dots you can edit or delete it (or swipe it to the left). Your changes are saved automatically.',
+    'Tippe auf eine Aufgabe, um sie abzuhaken. Über die drei Punkte kannst du sie bearbeiten oder löschen (oder nach links wischen). Deine Änderungen werden automatisch gespeichert.',
+    'Touchez une tâche pour la cocher. Avec les trois points, vous pouvez la modifier ou la supprimer (ou la glisser vers la gauche). Vos modifications sont enregistrées automatiquement.',
+    'Tocca un\'attività per spuntarla. Con i tre puntini puoi modificarla o eliminarla (o scorrerla verso sinistra). Le tue modifiche si salvano da sole.',
+  ],
+};
+
 class _Tarea {
-  _Tarea(this.texto, {this.hecha = false});
+  _Tarea(this.texto, {this.hecha = false, this.clave});
 
   String texto;
   bool hecha;
+
+  /// Si no es null, es una tarea de serie y su texto se traduce.
+  final String? clave;
+
+  String get etiqueta => clave != null ? tr(_tx, clave!) : texto;
 }
 
-// Edita estas listas para cambiar las tareas que vienen de serie.
+// Claves de las tareas que vienen de serie, en orden.
 const List<String> _salirInicial = [
-  'Cerrar claraboyas y ventanas',
-  'Cerrar la llave del gas',
-  'Nevera en modo 12 V (si es trivalente)',
-  'Bombonas bien sujetas',
-  'Moto o bicicletas sujetas (si se llevan)',
-  'Cuñas y calzos recogidos',
-  'Cable de 230 V desconectado y recogido',
-  'Toldo, mesa y sillas recogidos',
-  'Escalón recogido',
-  'Armarios, cajones y nevera cerrados',
-  'Objetos sueltos guardados',
-  'Bomba de agua y calefacción apagadas',
+  's1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 's11', 's12',
 ];
 
 const List<String> _llegarInicial = [
-  'Freno de mano puesto y marcha metida',
-  'Calzar y nivelar (usa el inclinómetro)',
-  'Conectar el cable de 230 V (si hay toma)',
-  'Abrir la llave del gas',
-  'Nevera: pasar de 12 V a gas o 230 V',
-  'Abrir claraboyas para ventilar',
-  'Comprobar el agua limpia y conectar la bomba',
-  'Sacar el escalón',
-  'Revisar la batería de servicio',
+  'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9',
 ];
 
-List<_Tarea> _porDefecto(List<String> textos) =>
-    [for (final t in textos) _Tarea(t)];
+/// Textos en español de las tareas de serie de versiones anteriores
+/// (se guardaron con su texto): se reconocen para poder traducirlas.
+const Map<String, String> _claveDeSerie = {
+  'Cerrar claraboyas y ventanas': 's1',
+  'Cerrar la llave del gas': 's2',
+  'Nevera en modo 12 V (si es trivalente)': 's3',
+  'Bombonas bien sujetas': 's4',
+  'Moto o bicicletas sujetas (si se llevan)': 's5',
+  'Cuñas y calzos recogidos': 's6',
+  'Cable de 230 V desconectado y recogido': 's7',
+  'Toldo, mesa y sillas recogidos': 's8',
+  'Escalón recogido': 's9',
+  'Armarios, cajones y nevera cerrados': 's10',
+  'Objetos sueltos guardados': 's11',
+  'Bomba de agua y calefacción apagadas': 's12',
+  'Freno de mano puesto y marcha metida': 'l1',
+  'Calzar y nivelar (usa el inclinómetro)': 'l2',
+  'Conectar el cable de 230 V (si hay toma)': 'l3',
+  'Abrir la llave del gas': 'l4',
+  'Nevera: pasar de 12 V a gas o 230 V': 'l5',
+  'Abrir claraboyas para ventilar': 'l6',
+  'Comprobar el agua limpia y conectar la bomba': 'l7',
+  'Sacar el escalón': 'l8',
+  'Revisar la batería de servicio': 'l9',
+};
 
-/// Icono de cada tarea según las palabras que contiene.
-IconData _iconoPara(String texto) {
-  final t = texto.toLowerCase();
+/// Icono de cada tarea de serie.
+const Map<String, IconData> _iconoSerie = {
+  's1': Icons.window,
+  's2': Icons.local_fire_department,
+  's3': Icons.kitchen,
+  's4': Icons.local_fire_department,
+  's5': Icons.two_wheeler,
+  's6': Icons.straighten,
+  's7': Icons.power,
+  's8': Icons.deck,
+  's9': Icons.stairs,
+  's10': Icons.inventory_2,
+  's11': Icons.inventory_2,
+  's12': Icons.water_drop,
+  'l1': Icons.local_parking,
+  'l2': Icons.straighten,
+  'l3': Icons.power,
+  'l4': Icons.local_fire_department,
+  'l5': Icons.kitchen,
+  'l6': Icons.window,
+  'l7': Icons.water_drop,
+  'l8': Icons.stairs,
+  'l9': Icons.battery_charging_full,
+};
+
+List<_Tarea> _porDefecto(List<String> claves) => [
+      for (final k in claves) _Tarea(tr(_tx, k), clave: k),
+    ];
+
+/// Icono de una tarea escrita por el usuario, según las palabras que contiene
+/// (en los cinco idiomas).
+IconData _iconoPara(_Tarea tarea) {
+  final serie = tarea.clave;
+
+  if (serie != null && _iconoSerie.containsKey(serie)) {
+    return _iconoSerie[serie]!;
+  }
+
+  final t = tarea.texto.toLowerCase();
 
   bool tiene(List<String> palabras) => palabras.any(t.contains);
 
-  if (tiene(['armario', 'cajon', 'cajón', 'objeto'])) {
+  if (tiene(['armario', 'cajon', 'cajón', 'objeto', 'cupboard', 'drawer',
+    'schrank', 'schublade', 'placard', 'tiroir', 'armadi', 'cassett'])) {
     return Icons.inventory_2;
   }
-  if (tiene(['nevera', 'frigor'])) return Icons.kitchen;
-  if (tiene(['gas', 'bombona'])) return Icons.local_fire_department;
-  if (tiene(['claraboya', 'ventana', 'ventil'])) return Icons.window;
-  if (tiene(['moto', 'bici'])) return Icons.two_wheeler;
-  if (tiene(['cuña', 'calz', 'nivel'])) return Icons.straighten;
-  if (tiene(['230', 'cable', 'enchuf', 'corriente'])) return Icons.power;
-  if (tiene(['toldo', 'mesa', 'silla'])) return Icons.deck;
-  if (tiene(['escal'])) return Icons.stairs;
-  if (tiene(['agua', 'bomba', 'grifo'])) return Icons.water_drop;
-  if (tiene(['calefac'])) return Icons.whatshot;
-  if (tiene(['freno', 'marcha'])) return Icons.local_parking;
-  if (tiene(['bater', 'solar'])) return Icons.battery_charging_full;
-  if (tiene(['llave', 'cerrar', 'puerta'])) return Icons.lock;
+  if (tiene(['nevera', 'frigor', 'fridge', 'kühlschrank', 'réfrigér',
+    'frigo'])) {
+    return Icons.kitchen;
+  }
+  if (tiene(['gas', 'gaz', 'bombona', 'bottle', 'flasche', 'bouteille',
+    'bombole'])) {
+    return Icons.local_fire_department;
+  }
+  if (tiene(['claraboya', 'ventana', 'ventil', 'window', 'vent', 'fenster',
+    'luke', 'fenêtre', 'lanterneau', 'finestr', 'oblò'])) {
+    return Icons.window;
+  }
+  if (tiene(['moto', 'bici', 'bike', 'cycle', 'fahrrad', 'vélo'])) {
+    return Icons.two_wheeler;
+  }
+  if (tiene(['cuña', 'calz', 'nivel', 'level', 'chock', 'keil', 'ausricht',
+    'caler', 'cale', 'livell'])) {
+    return Icons.straighten;
+  }
+  if (tiene(['230', 'cable', 'enchuf', 'corriente', 'plug', 'kabel', 'câble',
+    'cavo', 'strom', 'prise', 'presa'])) {
+    return Icons.power;
+  }
+  if (tiene(['toldo', 'mesa', 'silla', 'awning', 'table', 'chair', 'markise',
+    'tisch', 'stuhl', 'stühle', 'store', 'chaise', 'tavolo', 'sedie'])) {
+    return Icons.deck;
+  }
+  if (tiene(['escal', 'step', 'stufe', 'marchepied', 'gradino'])) {
+    return Icons.stairs;
+  }
+  if (tiene(['agua', 'bomba', 'grifo', 'water', 'pump', 'wasser', 'pumpe',
+    'eau', 'pompe', 'acqua', 'pompa'])) {
+    return Icons.water_drop;
+  }
+  if (tiene(['calefac', 'heat', 'heiz', 'chauff', 'riscald'])) {
+    return Icons.whatshot;
+  }
+  if (tiene(['freno', 'marcha', 'brake', 'bremse', 'frein', 'freno'])) {
+    return Icons.local_parking;
+  }
+  if (tiene(['bater', 'solar', 'batter', 'akku', 'batterie', 'solaire',
+    'solare'])) {
+    return Icons.battery_charging_full;
+  }
+  if (tiene(['llave', 'cerrar', 'puerta', 'key', 'lock', 'door', 'schlüssel',
+    'tür', 'clé', 'porte', 'chiave', 'porta'])) {
+    return Icons.lock;
+  }
 
   return Icons.task_alt;
 }
@@ -125,7 +472,16 @@ class _ChecklistPageState extends State<ChecklistPage> {
 
         for (final e in l) {
           if (e is Map && e['t'] is String) {
-            out.add(_Tarea(e['t'] as String, hecha: e['d'] == true));
+            final texto = e['t'] as String;
+            final k = e['k'];
+
+            out.add(
+              _Tarea(
+                texto,
+                hecha: e['d'] == true,
+                clave: k is String ? k : _claveDeSerie[texto],
+              ),
+            );
           }
         }
 
@@ -150,8 +506,14 @@ class _ChecklistPageState extends State<ChecklistPage> {
     try {
       final prefs = await SharedPreferences.getInstance();
 
-      List<Map<String, dynamic>> aJson(List<_Tarea> l) =>
-          [for (final t in l) {'t': t.texto, 'd': t.hecha}];
+      List<Map<String, dynamic>> aJson(List<_Tarea> l) => [
+            for (final t in l)
+              {
+                't': t.texto,
+                'd': t.hecha,
+                if (t.clave != null) 'k': t.clave,
+              },
+          ];
 
       await prefs.setString(
         _kKey,
@@ -191,12 +553,12 @@ class _ChecklistPageState extends State<ChecklistPage> {
           textCapitalization: TextCapitalization.sentences,
           textInputAction: TextInputAction.done,
           onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-          decoration: const InputDecoration(labelText: 'Tarea'),
+          decoration: InputDecoration(labelText: tr(_tx, 'tarea')),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
+            child: Text(tr(_tx, 'cancelar')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, c.text.trim()),
@@ -213,8 +575,8 @@ class _ChecklistPageState extends State<ChecklistPage> {
 
   Future<void> _nuevaTarea() async {
     final texto = await _pedirTexto(
-      titulo: _salir ? 'Nueva tarea al salir' : 'Nueva tarea al llegar',
-      boton: 'Añadir',
+      titulo: _salir ? tr(_tx, 'nueva_salir') : tr(_tx, 'nueva_llegar'),
+      boton: tr(_tx, 'anadir'),
     );
 
     if (texto == null) return;
@@ -227,14 +589,17 @@ class _ChecklistPageState extends State<ChecklistPage> {
     if (i >= lista.length) return;
 
     final texto = await _pedirTexto(
-      titulo: 'Editar tarea',
-      boton: 'Guardar',
-      inicial: lista[i].texto,
+      titulo: tr(_tx, 'editar_tarea'),
+      boton: tr(_tx, 'guardar'),
+      inicial: lista[i].etiqueta,
     );
 
     if (texto == null || i >= lista.length) return;
 
-    _cambiar(() => lista[i].texto = texto);
+    // Al editarla, la tarea pasa a ser del usuario (ya no se traduce).
+    final editada = _Tarea(texto, hecha: lista[i].hecha);
+
+    _cambiar(() => lista[i] = editada);
   }
 
   void _alternar(int i, bool? valor) {
@@ -267,21 +632,17 @@ class _ChecklistPageState extends State<ChecklistPage> {
       builder: (ctx) => AlertDialog(
         backgroundColor: _kCard,
         title: Text(
-          _salir
-              ? 'Restaurar la lista "Al salir"'
-              : 'Restaurar la lista "Al llegar"',
+          _salir ? tr(_tx, 'rest_salir') : tr(_tx, 'rest_llegar'),
         ),
-        content: const Text(
-          'Se borrarán tus cambios y volverá la lista original.',
-        ),
+        content: Text(tr(_tx, 'rest_aviso')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            child: Text(tr(_tx, 'cancelar')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Restaurar'),
+            child: Text(tr(_tx, 'restaurar')),
           ),
         ],
       ),
@@ -310,9 +671,9 @@ class _ChecklistPageState extends State<ChecklistPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Tarea borrada: ${tarea.texto}'),
+          content: Text(tr(_tx, 'borrada', [tarea.etiqueta])),
           action: SnackBarAction(
-            label: 'Deshacer',
+            label: tr(_tx, 'deshacer'),
             onPressed: () {
               _cambiar(
                 () => lista.insert(math.min(i, lista.length), tarea),
@@ -370,11 +731,14 @@ class _ChecklistPageState extends State<ChecklistPage> {
             children: [
               Icon(icono, size: 20, color: colorTexto),
               const SizedBox(width: 8),
-              Text(
-                texto,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: colorTexto,
+              Flexible(
+                child: Text(
+                  texto,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: colorTexto,
+                  ),
                 ),
               ),
               if (pendientes > 0) ...[
@@ -421,14 +785,12 @@ class _ChecklistPageState extends State<ChecklistPage> {
     final colorB = completa ? _kAzul : acento2;
 
     final titulo = completa
-        ? '¡Todo listo!'
-        : (_salir ? '¡A rodar!' : '¡Llegamos!');
+        ? tr(_tx, 'todo_listo')
+        : (_salir ? tr(_tx, 'a_rodar') : tr(_tx, 'llegamos'));
 
     final subtitulo = completa
-        ? (_salir ? 'Buen viaje.' : 'A disfrutar del sitio.')
-        : (_salir
-            ? 'Repasa todo antes de arrancar.'
-            : 'Deja todo a punto en el sitio.');
+        ? (_salir ? tr(_tx, 'buen_viaje') : tr(_tx, 'disfrutar'))
+        : (_salir ? tr(_tx, 'repasa') : tr(_tx, 'deja_punto'));
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 400),
@@ -482,7 +844,7 @@ class _ChecklistPageState extends State<ChecklistPage> {
                           ),
                         ),
                         Text(
-                          'hechas',
+                          tr(_tx, 'hechas'),
                           style: tt.labelSmall?.copyWith(
                             color: Colors.white70,
                           ),
@@ -530,7 +892,7 @@ class _ChecklistPageState extends State<ChecklistPage> {
               child: TextButton.icon(
                 onPressed: _desmarcarTodo,
                 icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Empezar de nuevo'),
+                label: Text(tr(_tx, 'de_nuevo')),
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
               ),
             ),
@@ -606,7 +968,7 @@ class _ChecklistPageState extends State<ChecklistPage> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
-                      _iconoPara(t.texto),
+                      _iconoPara(t),
                       size: 22,
                       color: acento.withValues(alpha: t.hecha ? 0.5 : 1),
                     ),
@@ -614,7 +976,7 @@ class _ChecklistPageState extends State<ChecklistPage> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      t.texto,
+                      t.etiqueta,
                       style: tt.bodyLarge?.copyWith(
                         fontWeight: FontWeight.w600,
                         decoration:
@@ -624,20 +986,20 @@ class _ChecklistPageState extends State<ChecklistPage> {
                     ),
                   ),
                   PopupMenuButton<String>(
-                    tooltip: 'Editar o borrar',
+                    tooltip: tr(_tx, 'editar_borrar'),
                     icon: const Icon(Icons.more_vert, color: Colors.white54),
                     onSelected: (v) {
                       if (v == 'editar') _editar(i);
                       if (v == 'borrar') _borrar(i);
                     },
-                    itemBuilder: (_) => const [
+                    itemBuilder: (_) => [
                       PopupMenuItem(
                         value: 'editar',
-                        child: Text('Editar texto'),
+                        child: Text(tr(_tx, 'editar_texto')),
                       ),
                       PopupMenuItem(
                         value: 'borrar',
-                        child: Text('Borrar tarea'),
+                        child: Text(tr(_tx, 'borrar_tarea')),
                       ),
                     ],
                   ),
@@ -679,26 +1041,27 @@ class _ChecklistPageState extends State<ChecklistPage> {
               child: Icon(Icons.fact_check, color: acento, size: 24),
             ),
             const SizedBox(width: 12),
-            const Text(
-              'Checklist',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              tr(_tx, 'titulo'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ],
         ),
         actions: [
+          const IdiomaButton(),
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'desmarcar') _desmarcarTodo();
               if (v == 'restaurar') _restaurar();
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'desmarcar',
-                child: Text('Desmarcar todo'),
+                child: Text(tr(_tx, 'desmarcar')),
               ),
               PopupMenuItem(
                 value: 'restaurar',
-                child: Text('Restaurar lista original'),
+                child: Text(tr(_tx, 'rest_lista')),
               ),
             ],
           ),
@@ -709,9 +1072,9 @@ class _ChecklistPageState extends State<ChecklistPage> {
         backgroundColor: acento,
         foregroundColor: _kOscuro,
         icon: const Icon(Icons.add),
-        label: const Text(
-          'Nueva tarea',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        label: Text(
+          tr(_tx, 'nueva_tarea'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
@@ -722,13 +1085,13 @@ class _ChecklistPageState extends State<ChecklistPage> {
               _pestana(
                 salir: true,
                 icono: Icons.directions_car,
-                texto: 'Al salir',
+                texto: tr(_tx, 'al_salir'),
               ),
               const SizedBox(width: 10),
               _pestana(
                 salir: false,
                 icono: Icons.local_parking,
-                texto: 'Al llegar',
+                texto: tr(_tx, 'al_llegar'),
               ),
             ],
           ),
@@ -748,8 +1111,7 @@ class _ChecklistPageState extends State<ChecklistPage> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
-                'No hay tareas. Pulsa «Nueva tarea» para añadir la '
-                'primera o restaura la lista original desde el menú.',
+                tr(_tx, 'sin_tareas'),
                 style: tt.bodyMedium,
                 textAlign: TextAlign.center,
               ),
@@ -760,9 +1122,7 @@ class _ChecklistPageState extends State<ChecklistPage> {
           const SizedBox(height: 4),
 
           Text(
-            'Toca una tarea para marcarla. Con los tres puntos puedes '
-            'editarla o borrarla (también deslizándola hacia la '
-            'izquierda). Tus cambios se guardan solos.',
+            tr(_tx, 'ayuda'),
             style: tt.bodySmall,
           ),
         ],
