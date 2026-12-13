@@ -52,7 +52,7 @@ class CamperSolarApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Camper Solar Pro',
+      title: 'CamperPro',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -451,7 +451,7 @@ class _CamperHomePageState extends State<CamperHomePage>
               child: const Icon(Icons.solar_power, color: kAmber, size: 26),
             ),
             const SizedBox(width: 12),
-            const Text('Camper Solar Pro',
+            const Text('CamperPro',
                 style: TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
