@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'idiomas.dart';
+
 // ---------------------------------------------------------------------------
 // MODO PRUEBA: permite activar/desactivar premium con un botón para probar.
 // IMPORTANTE: poner en false ANTES de subir la versión a Play Store.
@@ -14,6 +16,131 @@ const Color _kBg = Color(0xFF0F172A);
 const Color _kCard = Color(0xFF1E293B);
 const Color _kAmber = Color(0xFFFBBF24);
 const Color _kGreen = Color(0xFF4ADE80);
+
+// ---------------------------------------------------------------------------
+// Textos en cinco idiomas: español, English, Deutsch, Français, Italiano
+// ---------------------------------------------------------------------------
+const Map<String, List<String>> _tx = {
+  'f1_t': [
+    'Calzos en centímetros',
+    'Levelling wedges in centimetres',
+    'Auffahrkeile in Zentimetern',
+    'Cales en centimètres',
+    'Cunei in centimetri',
+  ],
+  'f1_s': [
+    'Vista 3D y cm exactos para nivelar cada rueda',
+    '3D view and exact cm to level each wheel',
+    '3D-Ansicht und genaue cm zum Ausgleichen jedes Rades',
+    'Vue 3D et cm exacts pour mettre chaque roue à niveau',
+    'Vista 3D e cm esatti per livellare ogni ruota',
+  ],
+  'f2_t': [
+    'Perfiles de vehículo',
+    'Vehicle profiles',
+    'Fahrzeugprofile',
+    'Profils de véhicule',
+    'Profili del veicolo',
+  ],
+  'f2_s': [
+    'Guarda las medidas de tu autocaravana',
+    "Save your motorhome's dimensions",
+    'Speichere die Maße deines Wohnmobils',
+    'Enregistrez les dimensions de votre camping-car',
+    'Salva le misure del tuo camper',
+  ],
+  'f3_t': [
+    'Informe en PDF',
+    'PDF report',
+    'PDF-Bericht',
+    'Rapport PDF',
+    'Report PDF',
+  ],
+  'f3_s': [
+    'Resumen de tu instalación para compartir',
+    'Summary of your setup to share',
+    'Zusammenfassung deiner Anlage zum Teilen',
+    'Résumé de votre installation à partager',
+    'Riepilogo del tuo impianto da condividere',
+  ],
+  'f4_t': [
+    'Varias configuraciones',
+    'Multiple setups',
+    'Mehrere Konfigurationen',
+    'Plusieurs configurations',
+    'Più configurazioni',
+  ],
+  'f4_s': [
+    'Guarda por ejemplo "verano" e "invierno"',
+    'Save e.g. "summer" and "winter"',
+    'Speichere z. B. „Sommer“ und „Winter“',
+    'Enregistrez par exemple « été » et « hiver »',
+    'Salva ad esempio "estate" e "inverno"',
+  ],
+  'f5_t': [
+    'Modo noche',
+    'Night mode',
+    'Nachtmodus',
+    'Mode nuit',
+    'Modalità notte',
+  ],
+  'f5_s': [
+    'Nivela de noche sin deslumbrar',
+    'Level at night without glare',
+    'Nachts ausrichten ohne Blendung',
+    'Mettez à niveau la nuit sans éblouir',
+    'Livella di notte senza abbagliare',
+  ],
+  'p_on': [
+    'Premium activado',
+    'Premium activated',
+    'Premium aktiviert',
+    'Premium activé',
+    'Premium attivato',
+  ],
+  'p_off': [
+    'Hazte Premium',
+    'Go Premium',
+    'Premium holen',
+    'Passez à Premium',
+    'Passa a Premium',
+  ],
+  'p_gracias': [
+    'Gracias por apoyar la app.',
+    'Thanks for supporting the app.',
+    'Danke, dass du die App unterstützt.',
+    "Merci de soutenir l'appli.",
+    "Grazie per supportare l'app.",
+  ],
+  'p_unico': [
+    'Pago único. Sin suscripciones.',
+    'One-time payment. No subscriptions.',
+    'Einmalzahlung. Kein Abo.',
+    'Paiement unique. Sans abonnement.',
+    'Pagamento unico. Nessun abbonamento.',
+  ],
+  'p_compra': [
+    'La compra estará disponible en la próxima versión.',
+    'Purchasing will be available in the next version.',
+    'Der Kauf ist in der nächsten Version verfügbar.',
+    "L'achat sera disponible dans la prochaine version.",
+    "L'acquisto sarà disponibile nella prossima versione.",
+  ],
+  'p_unlock': [
+    'Desbloquear Premium · {0}',
+    'Unlock Premium · {0}',
+    'Premium freischalten · {0}',
+    'Débloquer Premium · {0}',
+    'Sblocca Premium · {0}',
+  ],
+  'p_restore': [
+    'Restaurar compra',
+    'Restore purchase',
+    'Kauf wiederherstellen',
+    "Restaurer l'achat",
+    'Ripristina acquisto',
+  ],
+};
 
 // ---------------------------------------------------------------------------
 // Estado premium (se guarda en el móvil)
@@ -97,23 +224,18 @@ class PremiumButton extends StatelessWidget {
 // ---------------------------------------------------------------------------
 class _Feature {
   final IconData icon;
-  final String title;
-  final String subtitle;
+  final String title; // clave de _tx
+  final String subtitle; // clave de _tx
   const _Feature(this.icon, this.title, this.subtitle);
 }
 
 // Edita esta lista según las funciones premium que vayamos terminando.
 const List<_Feature> _features = [
-  _Feature(Icons.straighten, 'Calzos en centímetros',
-      'Vista 3D y cm exactos para nivelar cada rueda'),
-  _Feature(Icons.directions_car, 'Perfiles de vehículo',
-      'Guarda las medidas de tu autocaravana'),
-  _Feature(Icons.picture_as_pdf, 'Informe en PDF',
-      'Resumen de tu instalación para compartir'),
-  _Feature(Icons.folder_copy, 'Varias configuraciones',
-      'Guarda por ejemplo "verano" e "invierno"'),
-  _Feature(Icons.nightlight_round, 'Modo noche',
-      'Nivela de noche sin deslumbrar'),
+  _Feature(Icons.straighten, 'f1_t', 'f1_s'),
+  _Feature(Icons.directions_car, 'f2_t', 'f2_s'),
+  _Feature(Icons.picture_as_pdf, 'f3_t', 'f3_s'),
+  _Feature(Icons.folder_copy, 'f4_t', 'f4_s'),
+  _Feature(Icons.nightlight_round, 'f5_t', 'f5_s'),
 ];
 
 class PremiumPage extends StatelessWidget {
@@ -122,8 +244,8 @@ class PremiumPage extends StatelessWidget {
   void _buy(BuildContext context) {
     // Aquí irá la compra real (paso 4, con in_app_purchase).
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('La compra estará disponible en la próxima versión.'),
+      SnackBar(
+        content: Text(tr(_tx, 'p_compra')),
       ),
     );
   }
@@ -163,15 +285,13 @@ class PremiumPage extends StatelessWidget {
                           color: _kAmber, size: 48),
                       const SizedBox(height: 8),
                       Text(
-                        on ? 'Premium activado' : 'Hazte Premium',
+                        on ? tr(_tx, 'p_on') : tr(_tx, 'p_off'),
                         style: const TextStyle(
                             fontSize: 22, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        on
-                            ? 'Gracias por apoyar la app.'
-                            : 'Pago único. Sin suscripciones.',
+                        on ? tr(_tx, 'p_gracias') : tr(_tx, 'p_unico'),
                         style: const TextStyle(color: Colors.white70),
                       ),
                     ],
@@ -195,11 +315,11 @@ class PremiumPage extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(f.title,
+                              Text(tr(_tx, f.title),
                                   style: const TextStyle(
                                       fontWeight: FontWeight.bold)),
                               const SizedBox(height: 2),
-                              Text(f.subtitle,
+                              Text(tr(_tx, f.subtitle),
                                   style: const TextStyle(
                                       color: Colors.white60, fontSize: 12)),
                             ],
@@ -220,12 +340,12 @@ class PremiumPage extends StatelessWidget {
                     child: FilledButton.icon(
                       onPressed: () => _buy(context),
                       icon: const Icon(Icons.lock_open),
-                      label: Text('Desbloquear Premium · $kPremiumPriceText'),
+                      label: Text(tr(_tx, 'p_unlock', [kPremiumPriceText])),
                     ),
                   ),
                   TextButton(
                     onPressed: () => _buy(context),
-                    child: const Text('Restaurar compra'),
+                    child: Text(tr(_tx, 'p_restore')),
                   ),
                 ],
                 if (kPremiumTestMode) ...[
