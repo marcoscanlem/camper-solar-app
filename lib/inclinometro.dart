@@ -6,9 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'idiomas.dart';
 import 'premium.dart';
 
-/// INCLINÓMETRO CAMPER SOLAR PRO
+/// INCLINÓMETRO CAMPERPRO
 /// Móvil colocado plano, con la parte superior apuntando al frente.
 ///
 /// GRATIS:  dos relojes (lateral y frontal) + vista 3D inclinada.
@@ -19,6 +20,179 @@ const double _kTol = 1.0;
 
 /// Ángulo inicial de la cámara 3D (radianes): vista 3/4 delantera derecha.
 const double _kAzimInicial = 2.5;
+
+// ======================================================
+// TEXTOS EN CINCO IDIOMAS: español, English, Deutsch, Français, Italiano
+// ======================================================
+
+const Map<String, List<String>> _tx = {
+  'titulo': ['Inclinómetro', 'Inclinometer', 'Neigungsmesser', 'Inclinomètre', 'Inclinometro'],
+  'calibrado': ['Calibrado', 'Calibrated', 'Kalibriert', 'Calibré', 'Calibrato'],
+  'recto': ['Recto', 'Level', 'Gerade', 'Droit', 'Dritto'],
+  'lado_der_bajo': ['Lado derecho bajo', 'Right side low', 'Rechte Seite tief', 'Côté droit bas', 'Lato destro basso'],
+  'lado_izq_bajo': ['Lado izquierdo bajo', 'Left side low', 'Linke Seite tief', 'Côté gauche bas', 'Lato sinistro basso'],
+  'morro_alto': ['Morro alto', 'Nose high', 'Front hoch', 'Avant haut', 'Muso alto'],
+  'morro_bajo': ['Morro bajo', 'Nose low', 'Front tief', 'Avant bas', 'Muso basso'],
+  'nivelada_ok': [
+    'Autocaravana nivelada. Lista para aparcar.',
+    'Motorhome level. Ready to park.',
+    'Wohnmobil ausgerichtet. Bereit zum Parken.',
+    'Camping-car à niveau. Prêt à stationner.',
+    'Camper in piano. Pronto per parcheggiare.',
+  ],
+  'calza_der_cm': [
+    'Calza las ruedas derechas: {0} cm',
+    'Raise the right wheels: {0} cm',
+    'Rechte Räder unterlegen: {0} cm',
+    'Calez les roues de droite : {0} cm',
+    'Rialza le ruote destre: {0} cm',
+  ],
+  'calza_izq_cm': [
+    'Calza las ruedas izquierdas: {0} cm',
+    'Raise the left wheels: {0} cm',
+    'Linke Räder unterlegen: {0} cm',
+    'Calez les roues de gauche : {0} cm',
+    'Rialza le ruote sinistre: {0} cm',
+  ],
+  'calza_tras_cm': [
+    'Calza las ruedas traseras: {0} cm',
+    'Raise the rear wheels: {0} cm',
+    'Hintere Räder unterlegen: {0} cm',
+    'Calez les roues arrière : {0} cm',
+    'Rialza le ruote posteriori: {0} cm',
+  ],
+  'calza_del_cm': [
+    'Calza las ruedas delanteras: {0} cm',
+    'Raise the front wheels: {0} cm',
+    'Vordere Räder unterlegen: {0} cm',
+    'Calez les roues avant : {0} cm',
+    'Rialza le ruote anteriori: {0} cm',
+  ],
+  'calza_der': [
+    'Calza las ruedas derechas',
+    'Raise the right wheels',
+    'Rechte Räder unterlegen',
+    'Calez les roues de droite',
+    'Rialza le ruote destre',
+  ],
+  'calza_izq': [
+    'Calza las ruedas izquierdas',
+    'Raise the left wheels',
+    'Linke Räder unterlegen',
+    'Calez les roues de gauche',
+    'Rialza le ruote sinistre',
+  ],
+  'calza_tras': [
+    'Calza las ruedas traseras',
+    'Raise the rear wheels',
+    'Hintere Räder unterlegen',
+    'Calez les roues arrière',
+    'Rialza le ruote posteriori',
+  ],
+  'calza_del': [
+    'Calza las ruedas delanteras',
+    'Raise the front wheels',
+    'Vordere Räder unterlegen',
+    'Calez les roues avant',
+    'Rialza le ruote anteriori',
+  ],
+  'cm_premium': [
+    'Los centímetros exactos son Premium.',
+    'The exact centimetres are Premium.',
+    'Die genauen Zentimeter sind Premium.',
+    'Les centimètres exacts sont Premium.',
+    'I centimetri esatti sono Premium.',
+  ],
+  'nivelada': ['Nivelada', 'Level', 'Ausgerichtet', 'À niveau', 'In piano'],
+  'desnivelada': ['Desnivelada', 'Not level', 'Nicht ausgerichtet', 'Pas à niveau', 'Non in piano'],
+  'lateral': ['Lateral (Roll)', 'Side (Roll)', 'Seitlich (Roll)', 'Latéral (Roll)', 'Laterale (Roll)'],
+  'frontal': ['Frontal (Pitch)', 'Front (Pitch)', 'Vorn (Pitch)', 'Frontal (Pitch)', 'Frontale (Pitch)'],
+  'vista_trasera': ['Vista trasera', 'Rear view', 'Ansicht von hinten', 'Vue arrière', 'Vista posteriore'],
+  'frente_flecha': ['← Frente', '← Front', '← Vorne', '← Avant', '← Fronte'],
+  'frente': ['Frente', 'Front', 'Vorne', 'Avant', 'Fronte'],
+  'desnivel_max': [
+    'Desnivel máximo: {0}°',
+    'Maximum tilt: {0}°',
+    'Maximale Neigung: {0}°',
+    'Dénivelé maximal : {0}°',
+    'Dislivello massimo: {0}°',
+  ],
+  'vista3d_calzos': ['Vista 3D y calzos', '3D view and wedges', '3D-Ansicht und Keile', 'Vue 3D et cales', 'Vista 3D e cunei'],
+  'vista3d': ['Vista 3D', '3D view', '3D-Ansicht', 'Vue 3D', 'Vista 3D'],
+  'arrastra': [
+    'Arrastra para girar la vista · doble toque para restablecerla.',
+    'Drag to rotate the view · double tap to reset it.',
+    'Ziehen zum Drehen der Ansicht · Doppeltippen zum Zurücksetzen.',
+    'Faites glisser pour tourner la vue · double appui pour la réinitialiser.',
+    'Trascina per ruotare la vista · doppio tocco per ripristinarla.',
+  ],
+  'banda': [
+    'Calzos dibujados y centímetros exactos para nivelar cada rueda',
+    'Drawn wedges and exact centimetres to level each wheel',
+    'Eingezeichnete Keile und genaue Zentimeter zum Ausgleichen jedes Rades',
+    'Cales dessinées et centimètres exacts pour mettre chaque roue à niveau',
+    'Cunei disegnati e centimetri esatti per livellare ogni ruota',
+  ],
+  'premium': ['Premium', 'Premium', 'Premium', 'Premium', 'Premium'],
+  'nota_prem': [
+    'El dibujo exagera la inclinación y el tamaño del calzo; los centímetros de cada etiqueta son los reales. La línea discontinua es la horizontal.',
+    'The drawing exaggerates the tilt and the size of the wedge; the centimetres on each label are the real ones. The dashed line is the horizontal.',
+    'Die Zeichnung übertreibt Neigung und Keilgröße; die Zentimeter auf jedem Etikett sind die echten Werte. Die gestrichelte Linie ist die Horizontale.',
+    "Le dessin exagère l'inclinaison et la taille de la cale ; les centimètres de chaque étiquette sont les valeurs réelles. La ligne pointillée est l'horizontale.",
+    "Il disegno esagera l'inclinazione e le dimensioni del cuneo; i centimetri di ogni etichetta sono quelli reali. La linea tratteggiata è l'orizzontale.",
+  ],
+  'nota_free': [
+    'El dibujo exagera la inclinación. La línea discontinua es la horizontal.',
+    'The drawing exaggerates the tilt. The dashed line is the horizontal.',
+    'Die Zeichnung übertreibt die Neigung. Die gestrichelte Linie ist die Horizontale.',
+    "Le dessin exagère l'inclinaison. La ligne pointillée est l'horizontale.",
+    "Il disegno esagera l'inclinazione. La linea tratteggiata è l'orizzontale.",
+  ],
+  'calzo_cm': ['Calzo: {0} cm', 'Wedge: {0} cm', 'Keil: {0} cm', 'Cale : {0} cm', 'Cuneo: {0} cm'],
+  'necesita': ['Necesita calzo', 'Needs a wedge', 'Braucht einen Keil', 'Nécessite une cale', 'Serve un cuneo'],
+  'sin_calzo': ['Sin calzo', 'No wedge', 'Kein Keil', 'Sans cale', 'Senza cuneo'],
+  'calibrar': ['Calibrar', 'Calibrate', 'Kalibrieren', 'Calibrer', 'Calibra'],
+  'quitar_calib': [
+    'Quitar calibración',
+    'Remove calibration',
+    'Kalibrierung entfernen',
+    'Supprimer le calibrage',
+    'Rimuovi calibrazione',
+  ],
+  'calib_ayuda': [
+    'Calibra con el móvil en su soporte y la autocaravana perfectamente nivelada. La calibración se guarda aunque cierres la app. Se considera nivelada con una tolerancia de ±{0}°.',
+    'Calibrate with the phone in its holder and the motorhome perfectly level. The calibration is saved even if you close the app. It is considered level within a tolerance of ±{0}°.',
+    'Kalibriere mit dem Handy in seiner Halterung und dem Wohnmobil perfekt ausgerichtet. Die Kalibrierung bleibt auch nach dem Schließen der App erhalten. Als ausgerichtet gilt es mit einer Toleranz von ±{0}°.',
+    "Calibrez avec le téléphone sur son support et le camping-car parfaitement à niveau. Le calibrage est conservé même si vous fermez l'appli. Il est considéré à niveau avec une tolérance de ±{0}°.",
+    "Calibra con il telefono nel suo supporto e il camper perfettamente in piano. La calibrazione viene salvata anche se chiudi l'app. Si considera in piano con una tolleranza di ±{0}°.",
+  ],
+  'estab': [
+    'Estabilidad de la medida',
+    'Measurement stability',
+    'Messstabilität',
+    'Stabilité de la mesure',
+    'Stabilità della misura',
+  ],
+  'rapido': ['Rápido', 'Fast', 'Schnell', 'Rapide', 'Veloce'],
+  'normal': ['Normal', 'Normal', 'Normal', 'Normal', 'Normale'],
+  'estable': ['Estable', 'Stable', 'Stabil', 'Stable', 'Stabile'],
+  'estab_ayuda': [
+    'Con «Estable» el nivel se mueve más despacio e ignora las vibraciones y los pequeños movimientos. Si lo notas lento, usa «Normal» o «Rápido».',
+    'With "Stable" the level moves more slowly and ignores vibrations and small movements. If it feels slow, use "Normal" or "Fast".',
+    'Mit „Stabil“ bewegt sich die Anzeige langsamer und ignoriert Vibrationen und kleine Bewegungen. Wirkt sie zu träge, nutze „Normal“ oder „Schnell“.',
+    "Avec « Stable », le niveau bouge plus lentement et ignore les vibrations et les petits mouvements. S'il vous semble lent, utilisez « Normal » ou « Rapide ».",
+    'Con "Stabile" il livello si muove più lentamente e ignora vibrazioni e piccoli movimenti. Se lo trovi lento, usa "Normale" o "Veloce".',
+  ],
+  'medidas': [
+    'Medidas de tu autocaravana',
+    'Your motorhome dimensions',
+    'Maße deines Wohnmobils',
+    'Dimensions de votre camping-car',
+    'Misure del tuo camper',
+  ],
+  'via': ['Ancho de vía', 'Track width', 'Spurweite', 'Largeur de voie', 'Larghezza carreggiata'],
+  'ejes': ['Distancia entre ejes', 'Wheelbase', 'Radstand', 'Empattement', 'Passo'],
+};
 
 class InclinometroPage extends StatefulWidget {
   const InclinometroPage({super.key});
@@ -170,13 +344,13 @@ class _InclinometroPageState extends State<InclinometroPage>
   }
 
   String _detalleRoll() {
-    if (_rollC.abs() <= _kTol) return 'Recto';
-    return _rollC > 0 ? 'Lado derecho bajo' : 'Lado izquierdo bajo';
+    if (_rollC.abs() <= _kTol) return tr(_tx, 'recto');
+    return _rollC > 0 ? tr(_tx, 'lado_der_bajo') : tr(_tx, 'lado_izq_bajo');
   }
 
   String _detallePitch() {
-    if (_pitchC.abs() <= _kTol) return 'Recto';
-    return _pitchC > 0 ? 'Morro alto' : 'Morro bajo';
+    if (_pitchC.abs() <= _kTol) return tr(_tx, 'recto');
+    return _pitchC > 0 ? tr(_tx, 'morro_alto') : tr(_tx, 'morro_bajo');
   }
 
   String _consejo(bool conCm) {
@@ -184,35 +358,35 @@ class _InclinometroPageState extends State<InclinometroPage>
     final frontal = _pitchC.abs() > _kTol;
 
     if (!lateral && !frontal) {
-      return 'Autocaravana nivelada. Lista para aparcar.';
+      return tr(_tx, 'nivelada_ok');
     }
 
     final partes = <String>[];
 
     if (lateral) {
-      final lado = _rollC > 0 ? 'derechas' : 'izquierdas';
+      final der = _rollC > 0;
+      final cm = _calzo(_rollC, _via).round();
 
-      partes.add(
-        conCm
-            ? 'Calza las ruedas $lado: '
-                '${_calzo(_rollC, _via).round()} cm'
-            : 'Calza las ruedas $lado',
-      );
+      if (conCm) {
+        partes.add(tr(_tx, der ? 'calza_der_cm' : 'calza_izq_cm', [cm]));
+      } else {
+        partes.add(tr(_tx, der ? 'calza_der' : 'calza_izq'));
+      }
     }
 
     if (frontal) {
-      final eje = _pitchC > 0 ? 'traseras' : 'delanteras';
+      final tras = _pitchC > 0;
+      final cm = _calzo(_pitchC, _batalla).round();
 
-      partes.add(
-        conCm
-            ? 'Calza las ruedas $eje: '
-                '${_calzo(_pitchC, _batalla).round()} cm'
-            : 'Calza las ruedas $eje',
-      );
+      if (conCm) {
+        partes.add(tr(_tx, tras ? 'calza_tras_cm' : 'calza_del_cm', [cm]));
+      } else {
+        partes.add(tr(_tx, tras ? 'calza_tras' : 'calza_del'));
+      }
     }
 
     if (!conCm) {
-      partes.add('Los centímetros exactos son Premium.');
+      partes.add(tr(_tx, 'cm_premium'));
     }
 
     return partes.join('\n');
@@ -295,7 +469,7 @@ class _InclinometroPageState extends State<InclinometroPage>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Inclinómetro'),
+        title: Text(tr(_tx, 'titulo')),
         actions: [
           if (_estaCalibrado)
             Padding(
@@ -307,9 +481,10 @@ class _InclinometroPageState extends State<InclinometroPage>
                   size: 16,
                   color: cs.primary,
                 ),
-                label: const Text('Calibrado'),
+                label: Text(tr(_tx, 'calibrado')),
               ),
             ),
+          const IdiomaButton(),
           const PremiumButton(),
         ],
       ),
@@ -341,7 +516,7 @@ class _InclinometroPageState extends State<InclinometroPage>
                   children: [
                     Expanded(
                       child: _Reloj(
-                        titulo: 'Lateral (Roll)',
+                        titulo: tr(_tx, 'lateral'),
                         pie: _detalleRoll(),
                         grados: _rollC,
                         lateral: true,
@@ -356,7 +531,7 @@ class _InclinometroPageState extends State<InclinometroPage>
                     const SizedBox(width: 8),
                     Expanded(
                       child: _Reloj(
-                        titulo: 'Frontal (Pitch)',
+                        titulo: tr(_tx, 'frontal'),
                         pie: _detallePitch(),
                         grados: _pitchC,
                         lateral: false,
@@ -372,8 +547,7 @@ class _InclinometroPageState extends State<InclinometroPage>
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Desnivel máximo: '
-                  '${peor.toStringAsFixed(1)}°',
+                  tr(_tx, 'desnivel_max', [peor.toStringAsFixed(1)]),
                   style: Theme.of(context)
                       .textTheme
                       .bodyMedium
@@ -401,7 +575,7 @@ class _InclinometroPageState extends State<InclinometroPage>
             child: Column(
               children: [
                 Text(
-                  premium ? 'Vista 3D y calzos' : 'Vista 3D',
+                  premium ? tr(_tx, 'vista3d_calzos') : tr(_tx, 'vista3d'),
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 GestureDetector(
@@ -438,15 +612,13 @@ class _InclinometroPageState extends State<InclinometroPage>
                   ),
                 ),
                 Text(
-                  'Arrastra para girar la vista · doble toque para '
-                  'restablecerla.',
+                  tr(_tx, 'arrastra'),
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),
                 if (!premium)
-                  const _BandaPremium(
-                    texto: 'Calzos dibujados y centímetros exactos '
-                        'para nivelar cada rueda',
+                  _BandaPremium(
+                    texto: tr(_tx, 'banda'),
                   ),
               ],
             ),
@@ -455,12 +627,7 @@ class _InclinometroPageState extends State<InclinometroPage>
           const SizedBox(height: 6),
 
           Text(
-            premium
-                ? 'El dibujo exagera la inclinación y el tamaño del calzo; '
-                    'los centímetros de cada etiqueta son los reales. '
-                    'La línea discontinua es la horizontal.'
-                : 'El dibujo exagera la inclinación. '
-                    'La línea discontinua es la horizontal.',
+            premium ? tr(_tx, 'nota_prem') : tr(_tx, 'nota_free'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
 
@@ -471,7 +638,7 @@ class _InclinometroPageState extends State<InclinometroPage>
             children: [
               Expanded(
                 child: _TarjetaAngulo(
-                  titulo: 'Frontal (Pitch)',
+                  titulo: tr(_tx, 'frontal'),
                   grados: _pitchC,
                   detalle: _detallePitch(),
                   color: _colorPara(_pitchC),
@@ -482,7 +649,7 @@ class _InclinometroPageState extends State<InclinometroPage>
               const SizedBox(width: 12),
               Expanded(
                 child: _TarjetaAngulo(
-                  titulo: 'Lateral (Roll)',
+                  titulo: tr(_tx, 'lateral'),
                   grados: _rollC,
                   detalle: _detalleRoll(),
                   color: _colorPara(_rollC),
@@ -536,13 +703,13 @@ class _InclinometroPageState extends State<InclinometroPage>
                 child: FilledButton.icon(
                   onPressed: _calibrar,
                   icon: const Icon(Icons.adjust),
-                  label: const Text('Calibrar'),
+                  label: Text(tr(_tx, 'calibrar')),
                 ),
               ),
               const SizedBox(width: 12),
               OutlinedButton(
                 onPressed: _quitarCalibracion,
-                child: const Text('Quitar calibración'),
+                child: Text(tr(_tx, 'quitar_calib')),
               ),
             ],
           ),
@@ -550,27 +717,24 @@ class _InclinometroPageState extends State<InclinometroPage>
           const SizedBox(height: 6),
 
           Text(
-            'Calibra con el móvil en su soporte y la autocaravana '
-            'perfectamente nivelada. La calibración se guarda aunque '
-            'cierres la app. Se considera nivelada con una '
-            'tolerancia de ±${_kTol.toStringAsFixed(0)}°.',
+            tr(_tx, 'calib_ayuda', [_kTol.toStringAsFixed(0)]),
             style: Theme.of(context).textTheme.bodySmall,
           ),
 
           const SizedBox(height: 16),
 
           Text(
-            'Estabilidad de la medida',
+            tr(_tx, 'estab'),
             style: Theme.of(context).textTheme.titleSmall,
           ),
 
           const SizedBox(height: 8),
 
           SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 0, label: Text('Rápido')),
-              ButtonSegment(value: 1, label: Text('Normal')),
-              ButtonSegment(value: 2, label: Text('Estable')),
+            segments: [
+              ButtonSegment(value: 0, label: Text(tr(_tx, 'rapido'))),
+              ButtonSegment(value: 1, label: Text(tr(_tx, 'normal'))),
+              ButtonSegment(value: 2, label: Text(tr(_tx, 'estable'))),
             ],
             selected: {_estabilidad},
             onSelectionChanged: (s) => _cambiarEstabilidad(s.first),
@@ -579,23 +743,21 @@ class _InclinometroPageState extends State<InclinometroPage>
           const SizedBox(height: 6),
 
           Text(
-            'Con «Estable» el nivel se mueve más despacio e ignora las '
-            'vibraciones y los pequeños movimientos. Si lo notas lento, '
-            'usa «Normal» o «Rápido».',
+            tr(_tx, 'estab_ayuda'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
 
           const Divider(height: 32),
 
           Text(
-            'Medidas de tu autocaravana',
+            tr(_tx, 'medidas'),
             style: Theme.of(context).textTheme.titleSmall,
           ),
 
           const SizedBox(height: 4),
 
           _Deslizador(
-            etiqueta: 'Ancho de vía',
+            etiqueta: tr(_tx, 'via'),
             valor: _via,
             min: 140,
             max: 260,
@@ -603,7 +765,7 @@ class _InclinometroPageState extends State<InclinometroPage>
           ),
 
           _Deslizador(
-            etiqueta: 'Distancia entre ejes',
+            etiqueta: tr(_tx, 'ejes'),
             valor: _batalla,
             min: 250,
             max: 500,
@@ -657,7 +819,7 @@ class _BandaPremium extends StatelessWidget {
             onPressed: () {
               requirePremium(context);
             },
-            child: const Text('Premium'),
+            child: Text(tr(_tx, 'premium')),
           ),
         ],
       ),
@@ -716,7 +878,7 @@ class _EstadoChip extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              nivelado ? 'Nivelada' : 'Desnivelada',
+              nivelado ? tr(_tx, 'nivelada') : tr(_tx, 'desnivelada'),
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
@@ -761,8 +923,10 @@ class _TarjetaAngulo extends StatelessWidget {
         math.tan(grados.abs() * math.pi / 180) * 100;
 
     final textoCalzo = calzo > 0
-        ? (conCm ? 'Calzo: ${calzo.round()} cm' : 'Necesita calzo')
-        : 'Sin calzo';
+        ? (conCm
+            ? tr(_tx, 'calzo_cm', [calzo.round()])
+            : tr(_tx, 'necesita'))
+        : tr(_tx, 'sin_calzo');
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
@@ -929,7 +1093,7 @@ class _Reloj extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text(
-          lateral ? 'Vista trasera' : '← Frente',
+          lateral ? tr(_tx, 'vista_trasera') : tr(_tx, 'frente_flecha'),
           style: Theme.of(context)
               .textTheme
               .labelSmall
@@ -1850,7 +2014,7 @@ class Vehiculo3DPainter extends CustomPainter {
       Paint()..color = lineColor.withValues(alpha: 0.7),
     );
 
-    _texto(canvas, 'Frente', _pv(_V3(0, 0, _zf + 115)));
+    _texto(canvas, tr(_tx, 'frente'), _pv(_V3(0, 0, _zf + 115)));
   }
 
   // ------------------------------------------------------
