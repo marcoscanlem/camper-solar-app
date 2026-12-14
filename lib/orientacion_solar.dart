@@ -6,9 +6,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'idiomas.dart';
 import 'inclinometro.dart';
 
-/// ORIENTACIÓN SOLAR CAMPER SOLAR PRO
+/// ORIENTACIÓN SOLAR CAMPERPRO
 ///
 /// Muestra la autocaravana (la misma del inclinómetro) girando según la
 /// brújula del móvil: el frente de la autocaravana es el frente del móvil.
@@ -28,6 +29,237 @@ const double _rad = math.pi / 180;
 const double _radioCielo = 380;
 
 const Color _kSol = Color(0xFFFBBF24);
+
+// ======================================================
+// TEXTOS EN CINCO IDIOMAS: español, English, Deutsch, Français, Italiano
+// ======================================================
+
+const Map<String, List<String>> _tx = {
+  // 16 rumbos, en orden desde el norte, separados por espacios
+  'rumbos': [
+    'N NNE NE ENE E ESE SE SSE S SSO SO OSO O ONO NO NNO',
+    'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW',
+    'N NNO NO ONO O OSO SO SSO S SSW SW WSW W WNW NW NNW',
+    'N NNE NE ENE E ESE SE SSE S SSO SO OSO O ONO NO NNO',
+    'N NNE NE ENE E ESE SE SSE S SSO SO OSO O ONO NO NNO',
+  ],
+  // 8 lados desde los que llega la luz, separados por |
+  'lados': [
+    'por delante|por delante a la derecha|por el lado derecho|por detrás a la derecha|por detrás|por detrás a la izquierda|por el lado izquierdo|por delante a la izquierda',
+    'from the front|from the front right|from the right side|from the rear right|from the rear|from the rear left|from the left side|from the front left',
+    'von vorn|von vorn rechts|von der rechten Seite|von hinten rechts|von hinten|von hinten links|von der linken Seite|von vorn links',
+    "par l'avant|par l'avant droit|par le côté droit|par l'arrière droit|par l'arrière|par l'arrière gauche|par le côté gauche|par l'avant gauche",
+    'da davanti|da davanti a destra|dal lato destro|da dietro a destra|da dietro|da dietro a sinistra|dal lato sinistro|da davanti a sinistra',
+  ],
+  'f_nueva': ['Luna nueva', 'New moon', 'Neumond', 'Nouvelle lune', 'Luna nuova'],
+  'f_creciente': ['Luna creciente', 'Waxing crescent', 'Zunehmende Sichel', 'Premier croissant', 'Luna crescente'],
+  'f_cuarto_c': ['Cuarto creciente', 'First quarter', 'Erstes Viertel', 'Premier quartier', 'Primo quarto'],
+  'f_gibosa_c': ['Luna gibosa creciente', 'Waxing gibbous', 'Zunehmender Mond', 'Lune gibbeuse croissante', 'Gibbosa crescente'],
+  'f_llena': ['Luna llena', 'Full moon', 'Vollmond', 'Pleine lune', 'Luna piena'],
+  'f_gibosa_m': ['Luna gibosa menguante', 'Waning gibbous', 'Abnehmender Mond', 'Lune gibbeuse décroissante', 'Gibbosa calante'],
+  'f_cuarto_m': ['Cuarto menguante', 'Last quarter', 'Letztes Viertel', 'Dernier quartier', 'Ultimo quarto'],
+  'f_menguante': ['Luna menguante', 'Waning crescent', 'Abnehmende Sichel', 'Dernier croissant', 'Luna calante'],
+  'titulo': ['Orientación solar', 'Sun orientation', 'Sonnenausrichtung', 'Orientation solaire', 'Orientamento solare'],
+  'fecha_hora': ['Fecha y hora', 'Date and time', 'Datum und Uhrzeit', 'Date et heure', 'Data e ora'],
+  'ahora': ['Ahora', 'Now', 'Jetzt', 'Maintenant', 'Adesso'],
+  'ver_dia': ['Ver el día completo', 'Play the whole day', 'Ganzen Tag abspielen', 'Voir la journée complète', 'Vedi tutto il giorno'],
+  'pausar': ['Pausar', 'Pause', 'Pause', 'Pause', 'Pausa'],
+  'ayuda_barra': [
+    'Mueve la barra o pulsa el botón de reproducir para ver cómo se mueven el sol y la luna durante el día.',
+    'Move the slider or tap play to see how the sun and the moon move during the day.',
+    'Bewege den Regler oder tippe auf Abspielen, um Sonne und Mond im Tagesverlauf zu sehen.',
+    "Déplacez le curseur ou appuyez sur lecture pour voir le soleil et la lune se déplacer pendant la journée.",
+    'Sposta il cursore o tocca play per vedere come si muovono il sole e la luna durante il giorno.',
+  ],
+  'ubicacion': ['Ubicación', 'Location', 'Standort', 'Localisation', 'Posizione'],
+  'ubic_pide': [
+    'Para calcular el sol y la luna necesito saber dónde estás. La ubicación solo se usa en tu móvil.',
+    'To calculate the sun and the moon I need to know where you are. The location is only used on your phone.',
+    'Um Sonne und Mond zu berechnen, muss ich wissen, wo du bist. Der Standort wird nur auf deinem Handy verwendet.',
+    "Pour calculer le soleil et la lune, je dois savoir où vous êtes. La position n'est utilisée que sur votre téléphone.",
+    'Per calcolare il sole e la luna devo sapere dove sei. La posizione viene usata solo sul tuo telefono.',
+  ],
+  'buscando': ['Buscando…', 'Searching…', 'Suche…', 'Recherche…', 'Ricerca…'],
+  'usar_ubic': ['Usar mi ubicación', 'Use my location', 'Meinen Standort verwenden', 'Utiliser ma position', 'Usa la mia posizione'],
+  'actualizar': ['Actualizar', 'Refresh', 'Aktualisieren', 'Actualiser', 'Aggiorna'],
+  'gps_off': [
+    'Activa la ubicación (GPS) del móvil.',
+    'Turn on your phone location (GPS).',
+    'Aktiviere den Standort (GPS) deines Handys.',
+    'Activez la localisation (GPS) du téléphone.',
+    'Attiva la posizione (GPS) del telefono.',
+  ],
+  'permiso_bloq': [
+    'El permiso de ubicación está bloqueado. Actívalo en los ajustes de la app.',
+    'Location permission is blocked. Enable it in the app settings.',
+    'Die Standortberechtigung ist gesperrt. Aktiviere sie in den App-Einstellungen.',
+    "L'autorisation de localisation est bloquée. Activez-la dans les réglages de l'appli.",
+    "Il permesso di posizione è bloccato. Attivalo nelle impostazioni dell'app.",
+  ],
+  'sin_permiso': [
+    'Sin permiso de ubicación no se puede calcular el sol.',
+    'The sun cannot be calculated without location permission.',
+    'Ohne Standortberechtigung kann die Sonne nicht berechnet werden.',
+    "Sans autorisation de localisation, le soleil ne peut pas être calculé.",
+    'Senza il permesso di posizione non è possibile calcolare il sole.',
+  ],
+  'sin_posicion': [
+    'No se ha podido obtener la posición. Prueba al aire libre.',
+    'The position could not be obtained. Try outdoors.',
+    'Die Position konnte nicht ermittelt werden. Versuche es im Freien.',
+    'Impossible d’obtenir la position. Essayez en extérieur.',
+    "Impossibile ottenere la posizione. Prova all'aperto.",
+  ],
+  'sin_ubic': [
+    'No se ha podido obtener la ubicación.',
+    'The location could not be obtained.',
+    'Der Standort konnte nicht ermittelt werden.',
+    'Impossible d’obtenir la localisation.',
+    'Impossibile ottenere la posizione.',
+  ],
+  'brujula': ['Brújula', 'Compass', 'Kompass', 'Boussole', 'Bussola'],
+  'rumbo_van': [
+    'Rumbo de la autocaravana: {0}° {1}',
+    'Motorhome heading: {0}° {1}',
+    'Kurs des Wohnmobils: {0}° {1}',
+    'Cap du camping-car : {0}° {1}',
+    'Direzione del camper: {0}° {1}',
+  ],
+  'brujula_ayuda': [
+    'Con el móvil en el soporte del salpicadero, la parte trasera del móvil mira al frente. Si lo dejas plano, la parte superior del móvil apunta al frente.',
+    'With the phone in the dashboard holder, the back of the phone faces forward. If you lay it flat, the top of the phone points forward.',
+    'Mit dem Handy in der Armaturenbrett-Halterung zeigt die Rückseite des Handys nach vorn. Liegt es flach, zeigt die Oberseite nach vorn.',
+    "Avec le téléphone sur le support du tableau de bord, l'arrière du téléphone regarde vers l'avant. Posé à plat, le haut du téléphone pointe vers l'avant.",
+    'Con il telefono nel supporto del cruscotto, il retro del telefono guarda in avanti. Se lo appoggi in piano, la parte superiore punta in avanti.',
+  ],
+  'sin_brujula': [
+    'Este móvil no tiene brújula o no responde. Ajusta el rumbo a mano.',
+    'This phone has no compass or it is not responding. Set the heading by hand.',
+    'Dieses Handy hat keinen Kompass oder er reagiert nicht. Stelle den Kurs von Hand ein.',
+    "Ce téléphone n'a pas de boussole ou elle ne répond pas. Réglez le cap à la main.",
+    'Questo telefono non ha la bussola o non risponde. Imposta la direzione a mano.',
+  ],
+  'bloquear': ['Bloquear orientación', 'Lock heading', 'Ausrichtung sperren', "Verrouiller l'orientation", 'Blocca orientamento'],
+  'bloquear_sub': [
+    'Fija el rumbo para poder sacar el móvil del soporte.',
+    'Fixes the heading so you can take the phone out of the holder.',
+    'Fixiert den Kurs, damit du das Handy aus der Halterung nehmen kannst.',
+    'Fixe le cap pour pouvoir retirer le téléphone du support.',
+    'Fissa la direzione per poter togliere il telefono dal supporto.',
+  ],
+  'rumbo_n': ['Rumbo: {0}°', 'Heading: {0}°', 'Kurs: {0}°', 'Cap : {0}°', 'Direzione: {0}°'],
+  'correccion': [
+    'Corrección de brújula: {0}°',
+    'Compass correction: {0}°',
+    'Kompasskorrektur: {0}°',
+    'Correction de la boussole : {0}°',
+    'Correzione bussola: {0}°',
+  ],
+  'correccion_ayuda': [
+    'Los metales del vehículo pueden alterar la brújula. Si no coincide con la realidad, corrígela aquí o mueve el móvil dibujando un ocho en el aire para calibrarla.',
+    'The metal of the vehicle can affect the compass. If it does not match reality, correct it here or move the phone in a figure of eight in the air to calibrate it.',
+    'Das Metall des Fahrzeugs kann den Kompass stören. Stimmt er nicht, korrigiere ihn hier oder bewege das Handy in einer Acht in der Luft, um ihn zu kalibrieren.',
+    "Le métal du véhicule peut perturber la boussole. Si elle ne correspond pas à la réalité, corrigez-la ici ou dessinez un huit dans l'air avec le téléphone pour la calibrer.",
+    "I metalli del veicolo possono alterare la bussola. Se non corrisponde alla realtà, correggila qui o muovi il telefono disegnando un otto nell'aria per calibrarla.",
+  ],
+  'sol': ['Sol', 'Sun', 'Sonne', 'Soleil', 'Sole'],
+  'sol_pide': [
+    'Indica tu ubicación para ver cuándo sale y se pone el sol.',
+    'Set your location to see when the sun rises and sets.',
+    'Gib deinen Standort an, um Sonnenaufgang und -untergang zu sehen.',
+    'Indiquez votre position pour voir quand le soleil se lève et se couche.',
+    'Indica la tua posizione per vedere quando sorge e tramonta il sole.',
+  ],
+  'sol_ahora': [
+    'A esta hora está a {0}° de altura hacia el {1} ({2}°). Te da {3}.',
+    'At this time it is {0}° high towards {1} ({2}°). It shines on you {3}.',
+    'Um diese Uhrzeit steht sie {0}° hoch in Richtung {1} ({2}°). Sie scheint {3}.',
+    "À cette heure, il est à {0}° de hauteur vers le {1} ({2}°). Il vous éclaire {3}.",
+    "A quest'ora è a {0}° di altezza verso {1} ({2}°). Ti illumina {3}.",
+  ],
+  'sol_bajo': [
+    'A esta hora el sol está bajo el horizonte.',
+    'At this time the sun is below the horizon.',
+    'Um diese Uhrzeit steht die Sonne unter dem Horizont.',
+    "À cette heure, le soleil est sous l'horizon.",
+    "A quest'ora il sole è sotto l'orizzonte.",
+  ],
+  'sol_sale': [
+    'Sale a las {0} por el {1} ({2}°). Al amanecer te da {3}.',
+    'Rises at {0} in the {1} ({2}°). At dawn it shines on you {3}.',
+    'Geht um {0} im {1} auf ({2}°). Bei Sonnenaufgang scheint sie {3}.',
+    "Se lève à {0} au {1} ({2}°). À l'aube, il vous éclaire {3}.",
+    "Sorge alle {0} a {1} ({2}°). All'alba ti illumina {3}.",
+  ],
+  'sol_no_pone': [
+    'Este día el sol no llega a ponerse.',
+    'On this day the sun does not set.',
+    'An diesem Tag geht die Sonne nicht unter.',
+    'Ce jour-là, le soleil ne se couche pas.',
+    'In questo giorno il sole non tramonta.',
+  ],
+  'sol_no_sale': [
+    'Este día el sol no llega a salir.',
+    'On this day the sun does not rise.',
+    'An diesem Tag geht die Sonne nicht auf.',
+    'Ce jour-là, le soleil ne se lève pas.',
+    'In questo giorno il sole non sorge.',
+  ],
+  'sol_max': [
+    'Punto más alto a las {0}: {1}° hacia el {2}. A mediodía te da {3}.',
+    'Highest point at {0}: {1}° towards {2}. At midday it shines on you {3}.',
+    'Höchster Punkt um {0}: {1}° in Richtung {2}. Mittags scheint sie {3}.',
+    'Point le plus haut à {0} : {1}° vers le {2}. À midi, il vous éclaire {3}.',
+    'Punto più alto alle {0}: {1}° verso {2}. A mezzogiorno ti illumina {3}.',
+  ],
+  'sol_pone': [
+    'Se pone a las {0} por el {1} ({2}°). Al atardecer te da {3}.',
+    'Sets at {0} in the {1} ({2}°). At sunset it shines on you {3}.',
+    'Geht um {0} im {1} unter ({2}°). Bei Sonnenuntergang scheint sie {3}.',
+    'Se couche à {0} au {1} ({2}°). Au coucher du soleil, il vous éclaire {3}.',
+    'Tramonta alle {0} a {1} ({2}°). Al tramonto ti illumina {3}.',
+  ],
+  'sombra': [
+    'El lado contrario al sol es el que tendrá sombra.',
+    'The side opposite the sun is the one that will be in shade.',
+    'Die der Sonne abgewandte Seite liegt im Schatten.',
+    "Le côté opposé au soleil sera à l'ombre.",
+    "Il lato opposto al sole sarà all'ombra.",
+  ],
+  'luna': ['Luna', 'Moon', 'Mond', 'Lune', 'Luna'],
+  'luna_pide': [
+    'Indica tu ubicación para ver la luna.',
+    'Set your location to see the moon.',
+    'Gib deinen Standort an, um den Mond zu sehen.',
+    'Indiquez votre position pour voir la lune.',
+    'Indica la tua posizione per vedere la luna.',
+  ],
+  'luna_ilum': [
+    '{0} · {1} % iluminada.',
+    '{0} · {1} % illuminated.',
+    '{0} · {1} % beleuchtet.',
+    '{0} · {1} % éclairée.',
+    '{0} · {1} % illuminata.',
+  ],
+  'luna_ahora': [
+    'A esta hora está a {0}° hacia el {1} ({2}°). La ves {3}.',
+    'At this time it is {0}° up towards {1} ({2}°). You see it {3}.',
+    'Um diese Uhrzeit steht er {0}° hoch in Richtung {1} ({2}°). Du siehst ihn {3}.',
+    "À cette heure, elle est à {0}° vers le {1} ({2}°). Vous la voyez {3}.",
+    "A quest'ora è a {0}° verso {1} ({2}°). La vedi {3}.",
+  ],
+  'luna_bajo': [
+    'A esta hora está bajo el horizonte.',
+    'At this time it is below the horizon.',
+    'Um diese Uhrzeit steht er unter dem Horizont.',
+    "À cette heure, elle est sous l'horizon.",
+    "A quest'ora è sotto l'orizzonte.",
+  ],
+  'luna_sale': ['Sale a las {0}', 'Rises at {0}', 'Geht um {0} auf', 'Se lève à {0}', 'Sorge alle {0}'],
+  'luna_no_sale': ['Este día no sale', 'Does not rise this day', 'Geht an diesem Tag nicht auf', 'Ne se lève pas ce jour-là', 'Non sorge in questo giorno'],
+  'luna_pone': ['Se pone a las {0}', 'Sets at {0}', 'Geht um {0} unter', 'Se couche à {0}', 'Tramonta alle {0}'],
+  'luna_no_pone': ['Este día no se pone', 'Does not set this day', 'Geht an diesem Tag nicht unter', 'Ne se couche pas ce jour-là', 'Non tramonta in questo giorno'],
+};
 
 // ======================================================
 // ASTRONOMÍA
@@ -314,25 +546,11 @@ String _hhmm(DateTime t) => '${_dos(t.hour)}:${_dos(t.minute)}';
 
 String _fechaTxt(DateTime d) => '${_dos(d.day)}/${_dos(d.month)}/${d.year}';
 
+/// Los 16 nombres de rumbo del idioma actual, desde el norte.
+List<String> _rumbos() => tr(_tx, 'rumbos').split(' ');
+
 String _nombreRumbo(double grados) {
-  const n = [
-    'N',
-    'NNE',
-    'NE',
-    'ENE',
-    'E',
-    'ESE',
-    'SE',
-    'SSE',
-    'S',
-    'SSO',
-    'SO',
-    'OSO',
-    'O',
-    'ONO',
-    'NO',
-    'NNO',
-  ];
+  final n = _rumbos();
 
   final i = (((grados % 360) + 11.25) / 22.5).floor() % 16;
 
@@ -341,16 +559,7 @@ String _nombreRumbo(double grados) {
 
 /// Por qué parte de la autocaravana llega el sol (o la luna).
 String _lado(double rumboCuerpo, double rumboVan) {
-  const t = [
-    'por delante',
-    'por delante a la derecha',
-    'por el lado derecho',
-    'por detrás a la derecha',
-    'por detrás',
-    'por detrás a la izquierda',
-    'por el lado izquierdo',
-    'por delante a la izquierda',
-  ];
+  final t = tr(_tx, 'lados').split('|');
 
   final d = (rumboCuerpo - rumboVan + 360) % 360;
   final i = ((d + 22.5) / 45).floor() % 8;
@@ -359,15 +568,15 @@ String _lado(double rumboCuerpo, double rumboVan) {
 }
 
 String _nombreFase(double fase) {
-  if (fase < 0.03 || fase > 0.97) return 'Luna nueva';
-  if (fase < 0.22) return 'Luna creciente';
-  if (fase < 0.28) return 'Cuarto creciente';
-  if (fase < 0.47) return 'Luna gibosa creciente';
-  if (fase < 0.53) return 'Luna llena';
-  if (fase < 0.72) return 'Luna gibosa menguante';
-  if (fase < 0.78) return 'Cuarto menguante';
+  if (fase < 0.03 || fase > 0.97) return tr(_tx, 'f_nueva');
+  if (fase < 0.22) return tr(_tx, 'f_creciente');
+  if (fase < 0.28) return tr(_tx, 'f_cuarto_c');
+  if (fase < 0.47) return tr(_tx, 'f_gibosa_c');
+  if (fase < 0.53) return tr(_tx, 'f_llena');
+  if (fase < 0.72) return tr(_tx, 'f_gibosa_m');
+  if (fase < 0.78) return tr(_tx, 'f_cuarto_m');
 
-  return 'Luna menguante';
+  return tr(_tx, 'f_menguante');
 }
 
 /// Colores del cielo según la altura del sol.
@@ -522,8 +731,15 @@ void _pintarFondo(Canvas canvas, Proy3 p, double rumboVan, _Dia? dia) {
     );
   }
 
-  // Puntos cardinales
-  const cardinales = <int, String>{0: 'N', 90: 'E', 180: 'S', 270: 'O'};
+  // Puntos cardinales (en el idioma actual)
+  final nombres = _rumbos();
+
+  final cardinales = <int, String>{
+    0: nombres[0],
+    90: nombres[4],
+    180: nombres[8],
+    270: nombres[12],
+  };
 
   cardinales.forEach((b, s) {
     _texto(
@@ -535,7 +751,12 @@ void _pintarFondo(Canvas canvas, Proy3 p, double rumboVan, _Dia? dia) {
     );
   });
 
-  const intermedios = <int, String>{45: 'NE', 135: 'SE', 225: 'SO', 315: 'NO'};
+  final intermedios = <int, String>{
+    45: nombres[2],
+    135: nombres[6],
+    225: nombres[10],
+    315: nombres[14],
+  };
 
   intermedios.forEach((b, s) {
     _texto(
@@ -765,6 +986,8 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
   double? _lat;
   double? _lon;
   bool _buscandoGps = false;
+
+  /// Clave del aviso de ubicación (se traduce al mostrarlo).
   String? _avisoGps;
 
   DateTime _dia = DateTime.now();
@@ -1080,7 +1303,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
 
       if (!servicio) {
         if (pedirPermiso) {
-          _avisoGps = 'Activa la ubicación (GPS) del móvil.';
+          _avisoGps = 'gps_off';
         }
         return;
       }
@@ -1095,9 +1318,8 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
           permiso == LocationPermission.deniedForever) {
         if (pedirPermiso) {
           _avisoGps = permiso == LocationPermission.deniedForever
-              ? 'El permiso de ubicación está bloqueado. '
-                  'Actívalo en los ajustes de la app.'
-              : 'Sin permiso de ubicación no se puede calcular el sol.';
+              ? 'permiso_bloq'
+              : 'sin_permiso';
         }
         return;
       }
@@ -1124,11 +1346,10 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
       } catch (_) {}
     } on TimeoutException {
       if (pedirPermiso) {
-        _avisoGps = 'No se ha podido obtener la posición. '
-            'Prueba al aire libre.';
+        _avisoGps = 'sin_posicion';
       }
     } catch (_) {
-      if (pedirPermiso) _avisoGps = 'No se ha podido obtener la ubicación.';
+      if (pedirPermiso) _avisoGps = 'sin_ubic';
     } finally {
       if (mounted) setState(() => _buscandoGps = false);
     }
@@ -1300,7 +1521,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
         _dia.day == hoy.day;
 
     return _tarjeta(
-      titulo: 'Fecha y hora',
+      titulo: tr(_tx, 'fecha_hora'),
       icono: Icons.schedule,
       hijos: [
         const SizedBox(height: 8),
@@ -1315,14 +1536,14 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
             FilledButton.tonalIcon(
               onPressed: _ahora && esHoy ? null : _irAhora,
               icon: const Icon(Icons.update),
-              label: const Text('Ahora'),
+              label: Text(tr(_tx, 'ahora')),
             ),
           ],
         ),
         Row(
           children: [
             IconButton.filledTonal(
-              tooltip: _reproduciendo ? 'Pausar' : 'Ver el día completo',
+              tooltip: _reproduciendo ? tr(_tx, 'pausar') : tr(_tx, 'ver_dia'),
               onPressed: _alternarPlay,
               icon: Icon(_reproduciendo ? Icons.pause : Icons.play_arrow),
             ),
@@ -1351,8 +1572,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
           ],
         ),
         Text(
-          'Mueve la barra o pulsa el botón de reproducir para ver cómo '
-          'se mueven el sol y la luna durante el día.',
+          tr(_tx, 'ayuda_barra'),
           style: tt.bodySmall,
         ),
       ],
@@ -1366,13 +1586,12 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
 
     if (la == null || lo == null) {
       return _tarjeta(
-        titulo: 'Ubicación',
+        titulo: tr(_tx, 'ubicacion'),
         icono: Icons.place,
         hijos: [
           const SizedBox(height: 8),
           Text(
-            'Para calcular el sol y la luna necesito saber dónde estás. '
-            'La ubicación solo se usa en tu móvil.',
+            tr(_tx, 'ubic_pide'),
             style: tt.bodyMedium,
           ),
           const SizedBox(height: 12),
@@ -1390,20 +1609,20 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
                     )
                   : const Icon(Icons.my_location),
               label: Text(
-                _buscandoGps ? 'Buscando…' : 'Usar mi ubicación',
+                _buscandoGps ? tr(_tx, 'buscando') : tr(_tx, 'usar_ubic'),
               ),
             ),
           ),
           if (_avisoGps != null) ...[
             const SizedBox(height: 8),
-            Text(_avisoGps!, style: tt.bodySmall),
+            Text(tr(_tx, _avisoGps!), style: tt.bodySmall),
           ],
         ],
       );
     }
 
     return _tarjeta(
-      titulo: 'Ubicación',
+      titulo: tr(_tx, 'ubicacion'),
       icono: Icons.place,
       hijos: [
         const SizedBox(height: 8),
@@ -1426,11 +1645,11 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.refresh),
-              label: const Text('Actualizar'),
+              label: Text(tr(_tx, 'actualizar')),
             ),
           ],
         ),
-        if (_avisoGps != null) Text(_avisoGps!, style: tt.bodySmall),
+        if (_avisoGps != null) Text(tr(_tx, _avisoGps!), style: tt.bodySmall),
       ],
     );
   }
@@ -1440,36 +1659,30 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
     final manual = _bloqueado || _sinBrujula;
 
     return _tarjeta(
-      titulo: 'Brújula',
+      titulo: tr(_tx, 'brujula'),
       icono: Icons.explore,
       hijos: [
         const SizedBox(height: 8),
         Text(
-          'Rumbo de la autocaravana: ${rumbo.round()}° '
-          '${_nombreRumbo(rumbo)}',
+          tr(_tx, 'rumbo_van', [rumbo.round(), _nombreRumbo(rumbo)]),
           style: tt.titleSmall,
         ),
         const SizedBox(height: 4),
         Text(
-          'Con el móvil en el soporte del salpicadero, la parte trasera '
-          'del móvil mira al frente. Si lo dejas plano, la parte superior '
-          'del móvil apunta al frente.',
+          tr(_tx, 'brujula_ayuda'),
           style: tt.bodySmall,
         ),
         if (_sinBrujula) ...[
           const SizedBox(height: 8),
           Text(
-            'Este móvil no tiene brújula o no responde. Ajusta el rumbo '
-            'a mano.',
+            tr(_tx, 'sin_brujula'),
             style: tt.bodySmall?.copyWith(color: Colors.orange.shade400),
           ),
         ] else
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Bloquear orientación'),
-            subtitle: const Text(
-              'Fija el rumbo para poder sacar el móvil del soporte.',
-            ),
+            title: Text(tr(_tx, 'bloquear')),
+            subtitle: Text(tr(_tx, 'bloquear_sub')),
             value: _bloqueado,
             onChanged: (v) {
               setState(() {
@@ -1479,7 +1692,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
             },
           ),
         if (manual) ...[
-          Text('Rumbo: ${_rumboManual.round()}°', style: tt.bodySmall),
+          Text(tr(_tx, 'rumbo_n', [_rumboManual.round()]), style: tt.bodySmall),
           Slider(
             value: _rumboManual.clamp(0.0, 359.0).toDouble(),
             min: 0,
@@ -1488,8 +1701,9 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
           ),
         ] else ...[
           Text(
-            'Corrección de brújula: '
-            '${_correccion >= 0 ? '+' : ''}${_correccion.round()}°',
+            tr(_tx, 'correccion', [
+              '${_correccion >= 0 ? '+' : ''}${_correccion.round()}',
+            ]),
             style: tt.bodySmall,
           ),
           Slider(
@@ -1501,9 +1715,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
             onChangeEnd: (_) => _guardarCorreccion(),
           ),
           Text(
-            'Los metales del vehículo pueden alterar la brújula. Si no '
-            'coincide con la realidad, corrígela aquí o mueve el móvil '
-            'dibujando un ocho en el aire para calibrarla.',
+            tr(_tx, 'correccion_ayuda'),
             style: tt.bodySmall,
           ),
         ],
@@ -1521,7 +1733,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
         _fila(
           Icons.info_outline,
           Colors.white70,
-          'Indica tu ubicación para ver cuándo sale y se pone el sol.',
+          tr(_tx, 'sol_pide'),
         ),
       );
     } else {
@@ -1530,9 +1742,12 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
           _fila(
             Icons.wb_sunny,
             _kSol,
-            'A esta hora está a ${sol.alt.round()}° de altura hacia el '
-            '${_nombreRumbo(sol.rumbo)} (${sol.rumbo.round()}°). '
-            'Te da ${_lado(sol.rumbo, rumbo)}.',
+            tr(_tx, 'sol_ahora', [
+              sol.alt.round(),
+              _nombreRumbo(sol.rumbo),
+              sol.rumbo.round(),
+              _lado(sol.rumbo, rumbo),
+            ]),
           ),
         );
       } else {
@@ -1540,7 +1755,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
           _fila(
             Icons.nights_stay,
             Colors.white70,
-            'A esta hora el sol está bajo el horizonte.',
+            tr(_tx, 'sol_bajo'),
           ),
         );
       }
@@ -1553,9 +1768,12 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
           _fila(
             Icons.north_east,
             _kSol,
-            'Sale a las ${_hhmm(sale.hora)} por el '
-            '${_nombreRumbo(sale.rumbo)} (${sale.rumbo.round()}°). '
-            'Al amanecer te da ${_lado(sale.rumbo, rumbo)}.',
+            tr(_tx, 'sol_sale', [
+              _hhmm(sale.hora),
+              _nombreRumbo(sale.rumbo),
+              sale.rumbo.round(),
+              _lado(sale.rumbo, rumbo),
+            ]),
           ),
         );
       } else {
@@ -1563,9 +1781,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
           _fila(
             Icons.north_east,
             Colors.white70,
-            dia.altMax > 0
-                ? 'Este día el sol no llega a ponerse.'
-                : 'Este día el sol no llega a salir.',
+            dia.altMax > 0 ? tr(_tx, 'sol_no_pone') : tr(_tx, 'sol_no_sale'),
           ),
         );
       }
@@ -1575,9 +1791,12 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
           _fila(
             Icons.light_mode,
             _kSol,
-            'Punto más alto a las ${_hhmm(dia.horaMax!)}: '
-            '${dia.altMax.round()}° hacia el ${_nombreRumbo(dia.rumboMax)}. '
-            'A mediodía te da ${_lado(dia.rumboMax, rumbo)}.',
+            tr(_tx, 'sol_max', [
+              _hhmm(dia.horaMax!),
+              dia.altMax.round(),
+              _nombreRumbo(dia.rumboMax),
+              _lado(dia.rumboMax, rumbo),
+            ]),
           ),
         );
       }
@@ -1587,22 +1806,25 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
           _fila(
             Icons.south_east,
             _kSol,
-            'Se pone a las ${_hhmm(pone.hora)} por el '
-            '${_nombreRumbo(pone.rumbo)} (${pone.rumbo.round()}°). '
-            'Al atardecer te da ${_lado(pone.rumbo, rumbo)}.',
+            tr(_tx, 'sol_pone', [
+              _hhmm(pone.hora),
+              _nombreRumbo(pone.rumbo),
+              pone.rumbo.round(),
+              _lado(pone.rumbo, rumbo),
+            ]),
           ),
         );
       }
     }
 
     return _tarjeta(
-      titulo: 'Sol',
+      titulo: tr(_tx, 'sol'),
       icono: Icons.wb_sunny,
       hijos: [
         ...filas,
         const SizedBox(height: 8),
         Text(
-          'El lado contrario al sol es el que tendrá sombra.',
+          tr(_tx, 'sombra'),
           style: tt.bodySmall,
         ),
       ],
@@ -1617,7 +1839,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
         _fila(
           Icons.info_outline,
           Colors.white70,
-          'Indica tu ubicación para ver la luna.',
+          tr(_tx, 'luna_pide'),
         ),
       );
     } else {
@@ -1625,8 +1847,10 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
         _fila(
           Icons.brightness_2,
           const Color(0xFFBFD4FF),
-          '${_nombreFase(fase.fase)} · ${(fase.fraccion * 100).round()} % '
-          'iluminada.',
+          tr(_tx, 'luna_ilum', [
+            _nombreFase(fase.fase),
+            (fase.fraccion * 100).round(),
+          ]),
         ),
       );
 
@@ -1635,29 +1859,38 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
           Icons.visibility,
           const Color(0xFFBFD4FF),
           luna.alt > 0
-              ? 'A esta hora está a ${luna.alt.round()}° hacia el '
-                  '${_nombreRumbo(luna.rumbo)} (${luna.rumbo.round()}°). '
-                  'La ves ${_lado(luna.rumbo, rumbo)}.'
-              : 'A esta hora está bajo el horizonte.',
+              ? tr(_tx, 'luna_ahora', [
+                  luna.alt.round(),
+                  _nombreRumbo(luna.rumbo),
+                  luna.rumbo.round(),
+                  _lado(luna.rumbo, rumbo),
+                ])
+              : tr(_tx, 'luna_bajo'),
         ),
       );
 
       final sale = dia.lunaSale;
       final pone = dia.lunaPone;
 
+      final textoSale = sale != null
+          ? tr(_tx, 'luna_sale', [_hhmm(sale.hora)])
+          : tr(_tx, 'luna_no_sale');
+
+      final textoPone = pone != null
+          ? tr(_tx, 'luna_pone', [_hhmm(pone.hora)])
+          : tr(_tx, 'luna_no_pone');
+
       filas.add(
         _fila(
           Icons.schedule,
           const Color(0xFFBFD4FF),
-          'Sale ${sale != null ? 'a las ${_hhmm(sale.hora)}' : 'este día no sale'}'
-          ' · Se pone '
-          '${pone != null ? 'a las ${_hhmm(pone.hora)}' : 'este día no se pone'}.',
+          '$textoSale · $textoPone.',
         ),
       );
     }
 
     return _tarjeta(
-      titulo: 'Luna',
+      titulo: tr(_tx, 'luna'),
       icono: Icons.brightness_2,
       hijos: filas,
     );
@@ -1684,7 +1917,10 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
     final norte = (la ?? 1) >= 0;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Orientación solar')),
+      appBar: AppBar(
+        title: Text(tr(_tx, 'titulo')),
+        actions: const [IdiomaButton()],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
