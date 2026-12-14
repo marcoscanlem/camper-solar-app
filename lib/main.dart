@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'inclinometro.dart';
 import 'lugares.dart';
@@ -373,6 +374,19 @@ class CamperSolarApp extends StatelessWidget {
       builder: (context, _) => MaterialApp(
       key: ValueKey(IdiomaService.instance.code),
       title: 'CamperPro',
+      locale: Locale(IdiomaService.instance.code),
+      supportedLocales: const [
+        Locale('es'),
+        Locale('en'),
+        Locale('de'),
+        Locale('fr'),
+        Locale('it'),
+      ],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
