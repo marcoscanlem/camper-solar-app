@@ -4,6 +4,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import 'idiomas.dart';
+
 /// INFORME PDF CAMPERPRO (función Premium)
 ///
 /// Genera un PDF de una o dos páginas con el resumen de la instalación:
@@ -81,6 +83,226 @@ class DatosInforme {
 }
 
 // ------------------------------------------------------
+// Textos en cinco idiomas: español, English, Deutsch, Français, Italiano
+// (solo letras latinas con acentos: la fuente estándar del PDF las incluye)
+// ------------------------------------------------------
+
+const Map<String, List<String>> _tx = {
+  'titulo': [
+    'Informe de instalación solar',
+    'Solar installation report',
+    'Bericht zur Solaranlage',
+    "Rapport de l'installation solaire",
+    "Report dell'impianto solare",
+  ],
+  'resumen': ['Resumen diario', 'Daily summary', 'Tageszusammenfassung', 'Résumé quotidien', 'Riepilogo giornaliero'],
+  'c_consumo': ['Consumo', 'Consumption', 'Verbrauch', 'Consommation', 'Consumo'],
+  'c_generada': ['Energía generada', 'Generated energy', 'Erzeugte Energie', 'Énergie produite', 'Energia generata'],
+  'c_balance': ['Balance', 'Balance', 'Bilanz', 'Bilan', 'Bilancio'],
+  'c_autonomia': ['Autonomía', 'Autonomy', 'Autonomie', 'Autonomie', 'Autonomia'],
+  'wh_dia': ['Wh al día', 'Wh per day', 'Wh pro Tag', 'Wh par jour', 'Wh al giorno'],
+  'ilimitada': ['Ilimitada', 'Unlimited', 'Unbegrenzt', 'Illimitée', 'Illimitata'],
+  'autosuf': ['autosuficiente', 'self-sufficient', 'autark', 'autosuffisant', 'autosufficiente'],
+  'dias_sin': [
+    'días sin recarga',
+    'days without recharge',
+    'Tage ohne Aufladung',
+    'jours sans recharge',
+    'giorni senza ricarica',
+  ],
+  'ver_ok': [
+    'Sistema autosuficiente: sobran {0} Wh al día. La energía generada cubre el consumo.',
+    'Self-sufficient system: {0} Wh per day to spare. The generated energy covers the consumption.',
+    'Autarkes System: {0} Wh pro Tag übrig. Die erzeugte Energie deckt den Verbrauch.',
+    "Système autosuffisant : {0} Wh par jour en surplus. L'énergie produite couvre la consommation.",
+    "Sistema autosufficiente: avanzano {0} Wh al giorno. L'energia generata copre il consumo.",
+  ],
+  'ver_def': [
+    'Déficit diario de {0} Wh. Sin otra fuente de carga, la batería aguantaría unos {1} días.',
+    'Daily deficit of {0} Wh. With no other charging source, the battery would last about {1} days.',
+    'Tägliches Defizit von {0} Wh. Ohne weitere Ladequelle hält die Batterie etwa {1} Tage.',
+    'Déficit quotidien de {0} Wh. Sans autre source de charge, la batterie tiendrait environ {1} jours.',
+    'Deficit giornaliero di {0} Wh. Senza altre fonti di ricarica, la batteria durerebbe circa {1} giorni.',
+  ],
+  'cobertura': [
+    'Cobertura del consumo: {0} %',
+    'Consumption coverage: {0} %',
+    'Verbrauchsdeckung: {0} %',
+    'Couverture de la consommation : {0} %',
+    'Copertura del consumo: {0} %',
+  ],
+  'bal_t': ['Balance energético', 'Energy balance', 'Energiebilanz', 'Bilan énergétique', 'Bilancio energetico'],
+  'f_solar': ['Paneles solares', 'Solar panels', 'Solarpanels', 'Panneaux solaires', 'Pannelli solari'],
+  'f_booster': [
+    'Booster del alternador',
+    'Alternator booster',
+    'Lichtmaschinen-Booster',
+    "Booster de l'alternateur",
+    "Booster dell'alternatore",
+  ],
+  'f_230': ['Toma de 230 V', '230 V hookup', '230-V-Anschluss', 'Prise 230 V', 'Presa 230 V'],
+  'f_total': ['Total generado', 'Total generated', 'Gesamt erzeugt', 'Total produit', 'Totale generato'],
+  'f_consumo': [
+    'Consumo de los aparatos',
+    'Appliance consumption',
+    'Verbrauch der Geräte',
+    'Consommation des appareils',
+    'Consumo degli apparecchi',
+  ],
+  'conf_t': [
+    'Configuración del sistema',
+    'System configuration',
+    'Systemkonfiguration',
+    'Configuration du système',
+    'Configurazione del sistema',
+  ],
+  'h_elem': ['Elemento', 'Item', 'Element', 'Élément', 'Elemento'],
+  'h_conf': ['Configuración', 'Configuration', 'Konfiguration', 'Configuration', 'Configurazione'],
+  'h_ener': ['Energía', 'Energy', 'Energie', 'Énergie', 'Energia'],
+  'r_bateria': ['Batería', 'Battery', 'Batterie', 'Batterie', 'Batteria'],
+  'r_booster': [
+    'Booster alternador',
+    'Alternator booster',
+    'Lichtmaschinen-Booster',
+    'Booster alternateur',
+    'Booster alternatore',
+  ],
+  'r_230': [
+    'Toma exterior 230 V',
+    'External 230 V hookup',
+    'Externer 230-V-Anschluss',
+    'Prise extérieure 230 V',
+    'Presa esterna 230 V',
+  ],
+  'bat_cfg': [
+    '{0} - {1} Ah a 12 V - {2} % utilizable',
+    '{0} - {1} Ah at 12 V - {2} % usable',
+    '{0} - {1} Ah bei 12 V - {2} % nutzbar',
+    '{0} - {1} Ah à 12 V - {2} % utilisable',
+    '{0} - {1} Ah a 12 V - {2} % utilizzabile',
+  ],
+  'bat_wh': [
+    '{0} Wh ({1} Wh útiles)',
+    '{0} Wh ({1} Wh usable)',
+    '{0} Wh ({1} Wh nutzbar)',
+    '{0} Wh ({1} Wh utiles)',
+    '{0} Wh ({1} Wh utili)',
+  ],
+  'sol_cfg': [
+    '{0} W - {1} h de sol pico',
+    '{0} W - {1} peak sun hours',
+    '{0} W - {1} Spitzensonnenstunden',
+    '{0} W - {1} h de soleil de pointe',
+    '{0} W - {1} ore di sole di picco',
+  ],
+  'no_incl_p': [
+    'No incluidos en el cálculo',
+    'Not included in the calculation',
+    'Nicht in der Berechnung enthalten',
+    'Non inclus dans le calcul',
+    'Non inclusi nel calcolo',
+  ],
+  'no_incl_s': [
+    'No incluido en el cálculo',
+    'Not included in the calculation',
+    'Nicht in der Berechnung enthalten',
+    'Non inclus dans le calcul',
+    'Non incluso nel calcolo',
+  ],
+  'no_incl_f': [
+    'No incluida en el cálculo',
+    'Not included in the calculation',
+    'Nicht in der Berechnung enthalten',
+    'Non incluse dans le calcul',
+    'Non inclusa nel calcolo',
+  ],
+  'mas_wh': ['+{0} Wh/día', '+{0} Wh/day', '+{0} Wh/Tag', '+{0} Wh/jour', '+{0} Wh/giorno'],
+  'boo_cfg': [
+    '{0} A - {1} h de conducción al día',
+    '{0} A - {1} driving hours per day',
+    '{0} A - {1} Fahrstunden pro Tag',
+    '{0} A - {1} h de conduite par jour',
+    '{0} A - {1} ore di guida al giorno',
+  ],
+  'c230_cfg': [
+    'Cargador de {0} A (12 V) - {1} h conectado al día',
+    '{0} A (12 V) charger - {1} h connected per day',
+    '{0}-A-Ladegerät (12 V) - {1} h pro Tag angeschlossen',
+    'Chargeur de {0} A (12 V) - {1} h branché par jour',
+    'Caricatore da {0} A (12 V) - {1} h collegato al giorno',
+  ],
+  'sin_ap': [
+    'No hay aparatos en la lista.',
+    'There are no appliances in the list.',
+    'Es sind keine Geräte in der Liste.',
+    'Aucun appareil dans la liste.',
+    'Nessun apparecchio nella lista.',
+  ],
+  'h_ap': ['Aparato', 'Appliance', 'Gerät', 'Appareil', 'Apparecchio'],
+  'h_pot': ['Potencia', 'Power', 'Leistung', 'Puissance', 'Potenza'],
+  'h_hdia': ['Horas/día', 'Hours/day', 'Std./Tag', 'Heures/jour', 'Ore/giorno'],
+  'h_whdia': ['Wh/día', 'Wh/day', 'Wh/Tag', 'Wh/jour', 'Wh/giorno'],
+  'h_parte': [
+    'Parte del consumo',
+    'Share of consumption',
+    'Verbrauchsanteil',
+    'Part de la consommation',
+    'Quota del consumo',
+  ],
+  'total': ['Total', 'Total', 'Gesamt', 'Total', 'Totale'],
+  'notas_t': ['Notas', 'Notes', 'Hinweise', 'Notes', 'Note'],
+  'notas_txt': [
+    '- Energía diaria (Wh) = potencia (W) x horas de uso al día.\n'
+        '- La energía de la batería se calcula con un sistema de 12 V.\n'
+        '- Las horas de sol pico son las horas equivalentes a pleno sol '
+        'al día; dependen de la época del año y del lugar.\n'
+        '- Es una estimación orientativa. El rendimiento real varía con '
+        'la sombra, la temperatura, el estado de la batería y el cableado.',
+    '- Daily energy (Wh) = power (W) x hours of use per day.\n'
+        '- Battery energy is calculated for a 12 V system.\n'
+        '- Peak sun hours are the hours equivalent to full sun per day; '
+        'they depend on the season and the location.\n'
+        '- This is an approximate estimate. Actual performance varies with '
+        'shade, temperature, battery condition and wiring.',
+    '- Tagesenergie (Wh) = Leistung (W) x Nutzungsstunden pro Tag.\n'
+        '- Die Batterieenergie wird für ein 12-V-System berechnet.\n'
+        '- Spitzensonnenstunden sind die Stunden mit voller Sonneneinstrahlung '
+        'pro Tag; sie hängen von Jahreszeit und Standort ab.\n'
+        '- Dies ist eine ungefähre Schätzung. Die tatsächliche Leistung '
+        'hängt von Schatten, Temperatur, Batteriezustand und Verkabelung ab.',
+    "- Énergie quotidienne (Wh) = puissance (W) x heures d'utilisation par jour.\n"
+        '- L\'énergie de la batterie est calculée pour un système de 12 V.\n'
+        '- Les heures de soleil de pointe sont les heures équivalentes à plein '
+        'soleil par jour ; elles dépendent de la saison et du lieu.\n'
+        '- Il s\'agit d\'une estimation indicative. Le rendement réel varie '
+        'avec l\'ombre, la température, l\'état de la batterie et le câblage.',
+    "- Energia giornaliera (Wh) = potenza (W) x ore di utilizzo al giorno.\n"
+        "- L'energia della batteria è calcolata per un sistema a 12 V.\n"
+        '- Le ore di sole di picco sono le ore equivalenti a pieno sole al '
+        'giorno; dipendono dalla stagione e dal luogo.\n'
+        "- È una stima indicativa. Il rendimento reale varia con l'ombra, la "
+        'temperatura, lo stato della batteria e il cablaggio.',
+  ],
+  'generado': [
+    'Generado con CamperPro',
+    'Generated with CamperPro',
+    'Erstellt mit CamperPro',
+    'Généré avec CamperPro',
+    'Generato con CamperPro',
+  ],
+  'pagina': ['Página {0} de {1}', 'Page {0} of {1}', 'Seite {0} von {1}', 'Page {0} sur {1}', 'Pagina {0} di {1}'],
+};
+
+/// Separador de millares según el idioma.
+String _sepMiles() {
+  final c = IdiomaService.instance.code;
+  return c == 'en' ? ',' : (c == 'fr' ? ' ' : '.');
+}
+
+/// Separador decimal según el idioma.
+String _sepDec() => IdiomaService.instance.code == 'en' ? '.' : ',';
+
+// ------------------------------------------------------
 // Colores
 // ------------------------------------------------------
 
@@ -111,11 +333,11 @@ String _n(double v, [int dec = 0]) {
   final buf = StringBuffer();
 
   for (var i = 0; i < ent.length; i++) {
-    if (i > 0 && (ent.length - i) % 3 == 0) buf.write('.');
+    if (i > 0 && (ent.length - i) % 3 == 0) buf.write(_sepMiles());
     buf.write(ent[i]);
   }
 
-  final decimales = partes.length > 1 ? ',${partes[1]}' : '';
+  final decimales = partes.length > 1 ? '${_sepDec()}${partes[1]}' : '';
 
   return '${negativo ? '-' : ''}$buf$decimales';
 }
@@ -259,7 +481,7 @@ pw.TableRow _filaCabecera(List<String> textos, List<bool> derecha) {
 
 Future<Uint8List> generarInformePdf(DatosInforme d) async {
   final doc = pw.Document(
-    title: 'Informe de instalacion solar',
+    title: tr(_tx, 'titulo'),
     author: 'CamperPro',
     creator: 'CamperPro',
   );
@@ -278,10 +500,8 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
       .reduce((a, b) => a > b ? a : b);
 
   final textoVeredicto = autosuficiente
-      ? 'Sistema autosuficiente: sobran ${_n(d.balance)} Wh al día. '
-          'La energía generada cubre el consumo.'
-      : 'Déficit diario de ${_n(-d.balance)} Wh. Sin otra fuente de '
-          'carga, la batería aguantaría unos ${_n(autonomia, 1)} días.';
+      ? tr(_tx, 'ver_ok', [_n(d.balance)])
+      : tr(_tx, 'ver_def', [_n(-d.balance), _n(autonomia, 1)]);
 
   doc.addPage(
     pw.MultiPage(
@@ -293,11 +513,11 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
             pw.Text(
-              'Generado con CamperPro',
+              tr(_tx, 'generado'),
               style: pw.TextStyle(fontSize: 8, color: _gris),
             ),
             pw.Text(
-              'Página ${c.pageNumber} de ${c.pagesCount}',
+              tr(_tx, 'pagina', [c.pageNumber, c.pagesCount]),
               style: pw.TextStyle(fontSize: 8, color: _gris),
             ),
           ],
@@ -318,7 +538,7 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'Informe de instalación solar',
+                      tr(_tx, 'titulo'),
                       style: pw.TextStyle(
                         fontSize: 20,
                         fontWeight: pw.FontWeight.bold,
@@ -342,42 +562,42 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
         ),
 
         // Resumen
-        _titulo('Resumen diario'),
+        _titulo(tr(_tx, 'resumen')),
 
         pw.Row(
           children: [
             pw.Expanded(
               child: _caja(
-                'Consumo',
+                tr(_tx, 'c_consumo'),
                 _n(d.consumoDiario),
-                'Wh al día',
+                tr(_tx, 'wh_dia'),
                 _rojo,
               ),
             ),
             pw.SizedBox(width: 8),
             pw.Expanded(
               child: _caja(
-                'Energía generada',
+                tr(_tx, 'c_generada'),
                 _n(d.entradaTotal),
-                'Wh al día',
+                tr(_tx, 'wh_dia'),
                 _azul,
               ),
             ),
             pw.SizedBox(width: 8),
             pw.Expanded(
               child: _caja(
-                'Balance',
+                tr(_tx, 'c_balance'),
                 '${d.balance >= 0 ? '+' : ''}${_n(d.balance)}',
-                'Wh al día',
+                tr(_tx, 'wh_dia'),
                 colorEstado,
               ),
             ),
             pw.SizedBox(width: 8),
             pw.Expanded(
               child: _caja(
-                'Autonomía',
-                autosuficiente ? 'Ilimitada' : _n(autonomia, 1),
-                autosuficiente ? 'autosuficiente' : 'días sin recarga',
+                tr(_tx, 'c_autonomia'),
+                autosuficiente ? tr(_tx, 'ilimitada') : _n(autonomia, 1),
+                autosuficiente ? tr(_tx, 'autosuf') : tr(_tx, 'dias_sin'),
                 colorEstado,
               ),
             ),
@@ -409,7 +629,7 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
         pw.Row(
           children: [
             pw.Text(
-              'Cobertura del consumo: ${_n(d.cobertura * 100)} %',
+              tr(_tx, 'cobertura', [_n(d.cobertura * 100)]),
               style: pw.TextStyle(fontSize: 10, color: _gris),
             ),
             pw.SizedBox(width: 10),
@@ -418,14 +638,14 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
         ),
 
         // Balance por fuentes
-        _titulo('Balance energético'),
+        _titulo(tr(_tx, 'bal_t')),
 
         for (final f in [
-          ['Paneles solares', d.entradaSolar, _ambar],
-          ['Booster del alternador', d.entradaBooster, _azul],
-          ['Toma de 230 V', d.entrada230, PdfColor.fromInt(0xFF9333EA)],
-          ['Total generado', d.entradaTotal, _verde],
-          ['Consumo de los aparatos', d.consumoDiario, _rojo],
+          [tr(_tx, 'f_solar'), d.entradaSolar, _ambar],
+          [tr(_tx, 'f_booster'), d.entradaBooster, _azul],
+          [tr(_tx, 'f_230'), d.entrada230, PdfColor.fromInt(0xFF9333EA)],
+          [tr(_tx, 'f_total'), d.entradaTotal, _verde],
+          [tr(_tx, 'f_consumo'), d.consumoDiario, _rojo],
         ])
           pw.Padding(
             padding: const pw.EdgeInsets.only(bottom: 6),
@@ -457,7 +677,7 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
           ),
 
         // Sistema
-        _titulo('Configuración del sistema'),
+        _titulo(tr(_tx, 'conf_t')),
 
         pw.Table(
           border: _bordeTabla(),
@@ -468,63 +688,64 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
           },
           children: [
             _filaCabecera(
-              ['Elemento', 'Configuración', 'Energía'],
+              [tr(_tx, 'h_elem'), tr(_tx, 'h_conf'), tr(_tx, 'h_ener')],
               [false, false, true],
             ),
             pw.TableRow(
               children: [
-                _celda('Batería', negrita: true),
+                _celda(tr(_tx, 'r_bateria'), negrita: true),
                 _celda(
-                  '${d.tipoBateria} - ${_n(d.capacidadAh)} Ah a 12 V - '
-                  '${_n(d.profundidadUtil * 100)} % utilizable',
+                  tr(_tx, 'bat_cfg', [
+                    d.tipoBateria,
+                    _n(d.capacidadAh),
+                    _n(d.profundidadUtil * 100),
+                  ]),
                 ),
                 _celda(
-                  '${_n(d.bateriaWh)} Wh '
-                  '(${_n(d.bateriaUtilWh)} Wh útiles)',
+                  tr(_tx, 'bat_wh', [_n(d.bateriaWh), _n(d.bateriaUtilWh)]),
                   alineacion: pw.Alignment.centerRight,
                 ),
               ],
             ),
             pw.TableRow(
               children: [
-                _celda('Paneles solares', negrita: true),
+                _celda(tr(_tx, 'f_solar'), negrita: true),
                 _celda(
                   d.solar
-                      ? '${_n(d.panelesW)} W - ${_n(d.horasSol, 1)} h de sol pico'
-                      : 'No incluidos en el cálculo',
+                      ? tr(_tx, 'sol_cfg', [_n(d.panelesW), _n(d.horasSol, 1)])
+                      : tr(_tx, 'no_incl_p'),
                 ),
                 _celda(
-                  '+${_n(d.entradaSolar)} Wh/día',
+                  tr(_tx, 'mas_wh', [_n(d.entradaSolar)]),
                   alineacion: pw.Alignment.centerRight,
                 ),
               ],
             ),
             pw.TableRow(
               children: [
-                _celda('Booster alternador', negrita: true),
+                _celda(tr(_tx, 'r_booster'), negrita: true),
                 _celda(
                   d.booster
-                      ? '${_n(d.boosterA)} A - ${_n(d.horasConduccion, 1)} h de '
-                          'conducción al día'
-                      : 'No incluido en el cálculo',
+                      ? tr(_tx, 'boo_cfg',
+                          [_n(d.boosterA), _n(d.horasConduccion, 1)])
+                      : tr(_tx, 'no_incl_s'),
                 ),
                 _celda(
-                  '+${_n(d.entradaBooster)} Wh/día',
+                  tr(_tx, 'mas_wh', [_n(d.entradaBooster)]),
                   alineacion: pw.Alignment.centerRight,
                 ),
               ],
             ),
             pw.TableRow(
               children: [
-                _celda('Toma exterior 230 V', negrita: true),
+                _celda(tr(_tx, 'r_230'), negrita: true),
                 _celda(
                   d.red230
-                      ? 'Cargador de ${_n(d.cargadorA)} A (12 V) - '
-                          '${_n(d.horas230, 1)} h conectado al día'
-                      : 'No incluida en el cálculo',
+                      ? tr(_tx, 'c230_cfg', [_n(d.cargadorA), _n(d.horas230, 1)])
+                      : tr(_tx, 'no_incl_f'),
                 ),
                 _celda(
-                  '+${_n(d.entrada230)} Wh/día',
+                  tr(_tx, 'mas_wh', [_n(d.entrada230)]),
                   alineacion: pw.Alignment.centerRight,
                 ),
               ],
@@ -533,11 +754,11 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
         ),
 
         // Consumidores
-        _titulo('Consumo de los aparatos'),
+        _titulo(tr(_tx, 'f_consumo')),
 
         if (consumidores.isEmpty)
           pw.Text(
-            'No hay aparatos en la lista.',
+            tr(_tx, 'sin_ap'),
             style: pw.TextStyle(fontSize: 10, color: _gris),
           )
         else
@@ -552,7 +773,13 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
             },
             children: [
               _filaCabecera(
-                ['Aparato', 'Potencia', 'Horas/día', 'Wh/día', 'Parte del consumo'],
+                [
+                  tr(_tx, 'h_ap'),
+                  tr(_tx, 'h_pot'),
+                  tr(_tx, 'h_hdia'),
+                  tr(_tx, 'h_whdia'),
+                  tr(_tx, 'h_parte'),
+                ],
                 [false, true, true, true, false],
               ),
               for (final a in consumidores)
@@ -597,7 +824,7 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
               pw.TableRow(
                 decoration: pw.BoxDecoration(color: _fondo),
                 children: [
-                  _celda('Total', negrita: true),
+                  _celda(tr(_tx, 'total'), negrita: true),
                   _celda(''),
                   _celda(''),
                   _celda(
@@ -612,15 +839,10 @@ Future<Uint8List> generarInformePdf(DatosInforme d) async {
           ),
 
         // Notas
-        _titulo('Notas'),
+        _titulo(tr(_tx, 'notas_t')),
 
         pw.Text(
-          '- Energía diaria (Wh) = potencia (W) x horas de uso al día.\n'
-          '- La energía de la batería se calcula con un sistema de 12 V.\n'
-          '- Las horas de sol pico son las horas equivalentes a pleno sol '
-          'al día; dependen de la época del año y del lugar.\n'
-          '- Es una estimación orientativa. El rendimiento real varía con '
-          'la sombra, la temperatura, el estado de la batería y el cableado.',
+          tr(_tx, 'notas_txt'),
           style: pw.TextStyle(fontSize: 9, color: _gris, lineSpacing: 3),
         ),
       ],
