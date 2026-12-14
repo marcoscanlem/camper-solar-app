@@ -8,9 +8,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'idiomas.dart';
 import 'premium.dart';
 
-/// LUGARES CAMPER SOLAR PRO
+/// LUGARES CAMPERPRO
 /// Guarda sitios para volver a ellos con Google Maps:
 ///  - la ubicación GPS de donde has aparcado,
 ///  - enlaces de Google Maps (por ejemplo, un parking que has visto),
@@ -22,6 +23,238 @@ import 'premium.dart';
 
 /// Máximo de lugares en la versión gratis (pon 1 para limitarlo más).
 const int _kMaxGratis = 3;
+
+// ---------------------------------------------------------------------------
+// Textos en cinco idiomas: español, English, Deutsch, Français, Italiano
+// ---------------------------------------------------------------------------
+const Map<String, List<String>> _tx = {
+  'titulo': ['Lugares', 'Places', 'Orte', 'Lieux', 'Luoghi'],
+  'lugar_aparc': [
+    'Lugar de aparcamiento',
+    'Parking spot',
+    'Parkplatz',
+    'Lieu de stationnement',
+    'Luogo di parcheggio',
+  ],
+  'lugar_maps': [
+    'Lugar de Google Maps',
+    'Google Maps place',
+    'Ort aus Google Maps',
+    'Lieu Google Maps',
+    'Luogo di Google Maps',
+  ],
+  'limite_gratis': [
+    'La versión gratis guarda hasta {0} lugares. Borra alguno o pásate a Premium.',
+    'The free version saves up to {0} places. Delete one or go Premium.',
+    'Die kostenlose Version speichert bis zu {0} Orte. Lösche einen oder hole dir Premium.',
+    "La version gratuite enregistre jusqu'à {0} lieux. Supprimez-en un ou passez à Premium.",
+    'La versione gratuita salva fino a {0} luoghi. Eliminane uno o passa a Premium.',
+  ],
+  'premium': ['Premium', 'Premium', 'Premium', 'Premium', 'Premium'],
+  'gps_off': [
+    'Activa la ubicación (GPS) del móvil para guardar el lugar.',
+    'Turn on your phone location (GPS) to save the place.',
+    'Aktiviere den Standort (GPS) deines Handys, um den Ort zu speichern.',
+    "Activez la localisation (GPS) du téléphone pour enregistrer le lieu.",
+    'Attiva la posizione (GPS) del telefono per salvare il luogo.',
+  ],
+  'ajustes': ['Ajustes', 'Settings', 'Einstellungen', 'Réglages', 'Impostazioni'],
+  'sin_permiso': [
+    'Sin permiso de ubicación no se puede guardar el lugar.',
+    'The place cannot be saved without location permission.',
+    'Ohne Standortberechtigung kann der Ort nicht gespeichert werden.',
+    "Sans autorisation de localisation, le lieu ne peut pas être enregistré.",
+    'Senza il permesso di posizione non è possibile salvare il luogo.',
+  ],
+  'permiso_bloq': [
+    'El permiso de ubicación está bloqueado. Puedes activarlo en los ajustes de la app.',
+    'Location permission is blocked. You can enable it in the app settings.',
+    'Die Standortberechtigung ist gesperrt. Du kannst sie in den App-Einstellungen aktivieren.',
+    "L'autorisation de localisation est bloquée. Vous pouvez l'activer dans les réglages de l'appli.",
+    "Il permesso di posizione è bloccato. Puoi attivarlo nelle impostazioni dell'app.",
+  ],
+  'guardado': ['Lugar guardado.', 'Place saved.', 'Ort gespeichert.', 'Lieu enregistré.', 'Luogo salvato.'],
+  'sin_posicion': [
+    'No se ha podido obtener la posición. Prueba al aire libre y vuelve a intentarlo.',
+    'The position could not be obtained. Try outdoors and try again.',
+    'Die Position konnte nicht ermittelt werden. Versuche es im Freien erneut.',
+    'Impossible d’obtenir la position. Essayez en extérieur et réessayez.',
+    'Impossibile ottenere la posizione. Prova all\'aperto e riprova.',
+  ],
+  'sin_ubicacion': [
+    'No se ha podido obtener la ubicación.',
+    'The location could not be obtained.',
+    'Der Standort konnte nicht ermittelt werden.',
+    'Impossible d’obtenir la localisation.',
+    'Impossibile ottenere la posizione.',
+  ],
+  'dlg_titulo': [
+    'Añadir enlace o dirección',
+    'Add link or address',
+    'Link oder Adresse hinzufügen',
+    'Ajouter un lien ou une adresse',
+    'Aggiungi link o indirizzo',
+  ],
+  'dlg_ayuda': [
+    'En Google Maps pulsa Compartir → Copiar enlace y pégalo aquí. También vale una dirección o unas coordenadas.',
+    'In Google Maps tap Share → Copy link and paste it here. An address or coordinates also work.',
+    'Tippe in Google Maps auf Teilen → Link kopieren und füge ihn hier ein. Eine Adresse oder Koordinaten gehen auch.',
+    'Dans Google Maps, appuyez sur Partager → Copier le lien et collez-le ici. Une adresse ou des coordonnées fonctionnent aussi.',
+    'In Google Maps tocca Condividi → Copia link e incollalo qui. Vanno bene anche un indirizzo o delle coordinate.',
+  ],
+  'dlg_campo': [
+    'Enlace, dirección o coordenadas',
+    'Link, address or coordinates',
+    'Link, Adresse oder Koordinaten',
+    'Lien, adresse ou coordonnées',
+    'Link, indirizzo o coordinate',
+  ],
+  'pegar': ['Pegar', 'Paste', 'Einfügen', 'Coller', 'Incolla'],
+  'nombre_opc': [
+    'Nombre (opcional)',
+    'Name (optional)',
+    'Name (optional)',
+    'Nom (facultatif)',
+    'Nome (facoltativo)',
+  ],
+  'cancelar': ['Cancelar', 'Cancel', 'Abbrechen', 'Annuler', 'Annulla'],
+  'anadir': ['Añadir', 'Add', 'Hinzufügen', 'Ajouter', 'Aggiungi'],
+  'pega_algo': [
+    'Pega un enlace, una dirección o unas coordenadas.',
+    'Paste a link, an address or coordinates.',
+    'Füge einen Link, eine Adresse oder Koordinaten ein.',
+    'Collez un lien, une adresse ou des coordonnées.',
+    'Incolla un link, un indirizzo o delle coordinate.',
+  ],
+  'anadido': ['Lugar añadido.', 'Place added.', 'Ort hinzugefügt.', 'Lieu ajouté.', 'Luogo aggiunto.'],
+  'no_abrir': [
+    'No se puede abrir este lugar.',
+    'This place cannot be opened.',
+    'Dieser Ort kann nicht geöffnet werden.',
+    'Ce lieu ne peut pas être ouvert.',
+    'Impossibile aprire questo luogo.',
+  ],
+  'no_maps': [
+    'No se ha podido abrir Google Maps.',
+    'Google Maps could not be opened.',
+    'Google Maps konnte nicht geöffnet werden.',
+    "Impossible d'ouvrir Google Maps.",
+    'Impossibile aprire Google Maps.',
+  ],
+  'coords_copiadas': [
+    'Coordenadas copiadas.',
+    'Coordinates copied.',
+    'Koordinaten kopiert.',
+    'Coordonnées copiées.',
+    'Coordinate copiate.',
+  ],
+  'enlace_copiado': ['Enlace copiado.', 'Link copied.', 'Link kopiert.', 'Lien copié.', 'Link copiato.'],
+  'nombre_lugar': ['Nombre del lugar', 'Place name', 'Name des Ortes', 'Nom du lieu', 'Nome del luogo'],
+  'ej_nombre': [
+    'Por ejemplo: Parking del centro',
+    'For example: Town centre car park',
+    'Zum Beispiel: Parkhaus im Zentrum',
+    'Par exemple : Parking du centre',
+    'Ad esempio: Parcheggio del centro',
+  ],
+  'guardar': ['Guardar', 'Save', 'Speichern', 'Enregistrer', 'Salva'],
+  'borrado': [
+    'Lugar borrado: {0}',
+    'Place deleted: {0}',
+    'Ort gelöscht: {0}',
+    'Lieu supprimé : {0}',
+    'Luogo eliminato: {0}',
+  ],
+  'deshacer': ['Deshacer', 'Undo', 'Rückgängig', 'Annuler', 'Annulla'],
+  'enlace_maps': [
+    'Enlace de Google Maps',
+    'Google Maps link',
+    'Google-Maps-Link',
+    'Lien Google Maps',
+    'Link di Google Maps',
+  ],
+  'cambiar_nombre': ['Cambiar nombre', 'Rename', 'Umbenennen', 'Renommer', 'Rinomina'],
+  'copiar_coords': [
+    'Copiar coordenadas',
+    'Copy coordinates',
+    'Koordinaten kopieren',
+    'Copier les coordonnées',
+    'Copia coordinate',
+  ],
+  'copiar_enlace': ['Copiar enlace', 'Copy link', 'Link kopieren', 'Copier le lien', 'Copia link'],
+  'copiar_dir': ['Copiar dirección', 'Copy address', 'Adresse kopieren', "Copier l'adresse", 'Copia indirizzo'],
+  'borrar': ['Borrar', 'Delete', 'Löschen', 'Supprimer', 'Elimina'],
+  'abrir_maps': [
+    'Abrir en Google Maps',
+    'Open in Google Maps',
+    'In Google Maps öffnen',
+    'Ouvrir dans Google Maps',
+    'Apri in Google Maps',
+  ],
+  'abre_maps': [
+    'Se abre en Google Maps; desde ahí pulsa «Cómo llegar».',
+    'Opens in Google Maps; from there tap "Directions".',
+    'Öffnet sich in Google Maps; tippe dort auf „Route“.',
+    'S\'ouvre dans Google Maps ; appuyez ensuite sur « Itinéraire ».',
+    'Si apre in Google Maps; da lì tocca "Indicazioni".',
+  ],
+  'como_llegar': ['Cómo llegar', 'Directions', 'Route', 'Itinéraire', 'Indicazioni'],
+  'ver_mapa': ['Ver mapa', 'View map', 'Karte', 'Voir la carte', 'Vedi mappa'],
+  'guardar_sitio': ['Guardar un sitio', 'Save a place', 'Ort speichern', 'Enregistrer un lieu', 'Salva un luogo'],
+  'intro': [
+    'Guarda con el GPS donde has aparcado, o añade el enlace de un parking que hayas visto en Google Maps. Después pulsa «Cómo llegar» para ir hasta allí.',
+    'Save with GPS where you parked, or add the link of a car park you saw in Google Maps. Then tap "Directions" to get there.',
+    'Speichere per GPS, wo du geparkt hast, oder füge den Link eines Parkplatzes aus Google Maps hinzu. Tippe dann auf „Route“, um dorthin zu gelangen.',
+    'Enregistrez avec le GPS où vous vous êtes garé, ou ajoutez le lien d\'un parking vu dans Google Maps. Appuyez ensuite sur « Itinéraire » pour vous y rendre.',
+    'Salva con il GPS dove hai parcheggiato, oppure aggiungi il link di un parcheggio visto in Google Maps. Poi tocca "Indicazioni" per raggiungerlo.',
+  ],
+  'buscando_gps': [
+    'Buscando señal GPS…',
+    'Searching for GPS signal…',
+    'Suche GPS-Signal…',
+    'Recherche du signal GPS…',
+    'Ricerca del segnale GPS…',
+  ],
+  'guardar_aqui': [
+    'Guardar mi ubicación aquí',
+    'Save my location here',
+    'Meinen Standort hier speichern',
+    'Enregistrer ma position ici',
+    'Salva la mia posizione qui',
+  ],
+  'anadir_enlace': [
+    'Añadir enlace o dirección',
+    'Add link or address',
+    'Link oder Adresse hinzufügen',
+    'Ajouter un lien ou une adresse',
+    'Aggiungi link o indirizzo',
+  ],
+  'banda_gratis': [
+    'La versión gratis guarda hasta {0} lugares ({1} guardados). Premium guarda todos los que quieras.',
+    'The free version saves up to {0} places ({1} saved). Premium saves as many as you like.',
+    'Die kostenlose Version speichert bis zu {0} Orte ({1} gespeichert). Premium speichert beliebig viele.',
+    'La version gratuite enregistre jusqu\'à {0} lieux ({1} enregistrés). Premium en enregistre autant que vous voulez.',
+    'La versione gratuita salva fino a {0} luoghi ({1} salvati). Premium ne salva quanti vuoi.',
+  ],
+  'ninguno': [
+    'Todavía no has guardado ningún lugar.',
+    "You haven't saved any places yet.",
+    'Du hast noch keinen Ort gespeichert.',
+    "Vous n'avez encore enregistré aucun lieu.",
+    'Non hai ancora salvato nessun luogo.',
+  ],
+  'privacidad': [
+    'Las ubicaciones y enlaces se guardan solo en tu móvil y no se envían a ningún servidor. La app solo usa el GPS cuando pulsas el botón.',
+    'Locations and links are saved only on your phone and are not sent to any server. The app only uses GPS when you tap the button.',
+    'Standorte und Links werden nur auf deinem Handy gespeichert und an keinen Server gesendet. Die App nutzt GPS nur, wenn du die Schaltfläche tippst.',
+    'Les positions et les liens sont enregistrés uniquement sur votre téléphone et ne sont envoyés à aucun serveur. L\'appli n\'utilise le GPS que lorsque vous appuyez sur le bouton.',
+    'Le posizioni e i link vengono salvati solo sul tuo telefono e non sono inviati a nessun server. L\'app usa il GPS solo quando tocchi il pulsante.',
+  ],
+};
+
+/// Nombres por defecto que se guardan en español y se muestran traducidos.
+const String _nombreInicial = 'Lugar de aparcamiento';
+const String _nombreMaps = 'Lugar de Google Maps';
 
 class _Lugar {
   _Lugar({
@@ -46,6 +279,13 @@ class _Lugar {
 
   /// Enlace de mapas o dirección escrita (si se añadió así).
   final String? enlace;
+
+  /// Nombre para mostrar: los nombres por defecto se traducen.
+  String get titulo {
+    if (nombre == _nombreInicial) return tr(_tx, 'lugar_aparc');
+    if (nombre == _nombreMaps) return tr(_tx, 'lugar_maps');
+    return nombre;
+  }
 
   bool get tieneCoords => lat != null && lon != null;
 
@@ -139,7 +379,6 @@ class LugaresPage extends StatefulWidget {
 
 class _LugaresPageState extends State<LugaresPage> {
   static const String _kKey = 'lugares_v1';
-  static const String _nombreInicial = 'Lugar de aparcamiento';
 
   List<_Lugar> _lugares = [];
   bool _buscando = false;
@@ -240,9 +479,8 @@ class _LugaresPageState extends State<LugaresPage> {
 
     if (!premium && _lugares.length >= _kMaxGratis) {
       _aviso(
-        'La versión gratis guarda hasta $_kMaxGratis lugares. '
-        'Borra alguno o pásate a Premium.',
-        accion: 'Premium',
+        tr(_tx, 'limite_gratis', [_kMaxGratis]),
+        accion: tr(_tx, 'premium'),
         alPulsar: () {
           requirePremium(context);
         },
@@ -268,8 +506,8 @@ class _LugaresPageState extends State<LugaresPage> {
 
       if (!servicio) {
         _aviso(
-          'Activa la ubicación (GPS) del móvil para guardar el lugar.',
-          accion: 'Ajustes',
+          tr(_tx, 'gps_off'),
+          accion: tr(_tx, 'ajustes'),
           alPulsar: () => Geolocator.openLocationSettings(),
         );
         return;
@@ -282,17 +520,14 @@ class _LugaresPageState extends State<LugaresPage> {
       }
 
       if (permiso == LocationPermission.denied) {
-        _aviso(
-          'Sin permiso de ubicación no se puede guardar el lugar.',
-        );
+        _aviso(tr(_tx, 'sin_permiso'));
         return;
       }
 
       if (permiso == LocationPermission.deniedForever) {
         _aviso(
-          'El permiso de ubicación está bloqueado. '
-          'Puedes activarlo en los ajustes de la app.',
-          accion: 'Ajustes',
+          tr(_tx, 'permiso_bloq'),
+          accion: tr(_tx, 'ajustes'),
           alPulsar: () => Geolocator.openAppSettings(),
         );
         return;
@@ -317,14 +552,11 @@ class _LugaresPageState extends State<LugaresPage> {
 
       _cambiar(() => _lugares.insert(0, nuevo));
 
-      _aviso('Lugar guardado.');
+      _aviso(tr(_tx, 'guardado'));
     } on TimeoutException {
-      _aviso(
-        'No se ha podido obtener la posición. '
-        'Prueba al aire libre y vuelve a intentarlo.',
-      );
+      _aviso(tr(_tx, 'sin_posicion'));
     } catch (_) {
-      _aviso('No se ha podido obtener la ubicación.');
+      _aviso(tr(_tx, 'sin_ubicacion'));
     } finally {
       if (mounted) setState(() => _buscando = false);
     }
@@ -341,16 +573,14 @@ class _LugaresPageState extends State<LugaresPage> {
     return showDialog<_DatosEnlace>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Añadir enlace o dirección'),
+        title: Text(tr(_tx, 'dlg_titulo')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'En Google Maps pulsa Compartir → Copiar enlace y '
-                'pégalo aquí. También vale una dirección o unas '
-                'coordenadas.',
+                tr(_tx, 'dlg_ayuda'),
                 style: Theme.of(ctx).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
@@ -359,9 +589,9 @@ class _LugaresPageState extends State<LugaresPage> {
                 minLines: 1,
                 maxLines: 4,
                 decoration: InputDecoration(
-                  labelText: 'Enlace, dirección o coordenadas',
+                  labelText: tr(_tx, 'dlg_campo'),
                   suffixIcon: IconButton(
-                    tooltip: 'Pegar',
+                    tooltip: tr(_tx, 'pegar'),
                     icon: const Icon(Icons.content_paste),
                     onPressed: () async {
                       final d = await Clipboard.getData(
@@ -377,8 +607,8 @@ class _LugaresPageState extends State<LugaresPage> {
               TextField(
                 controller: cNombre,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre (opcional)',
+                decoration: InputDecoration(
+                  labelText: tr(_tx, 'nombre_opc'),
                 ),
               ),
             ],
@@ -387,14 +617,14 @@ class _LugaresPageState extends State<LugaresPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
+            child: Text(tr(_tx, 'cancelar')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(
               ctx,
               _DatosEnlace(cTexto.text, cNombre.text),
             ),
-            child: const Text('Añadir'),
+            child: Text(tr(_tx, 'anadir')),
           ),
         ],
       ),
@@ -410,7 +640,7 @@ class _LugaresPageState extends State<LugaresPage> {
     final texto = datos.texto.trim();
 
     if (texto.isEmpty) {
-      _aviso('Pega un enlace, una dirección o unas coordenadas.');
+      _aviso(tr(_tx, 'pega_algo'));
       return;
     }
 
@@ -461,7 +691,7 @@ class _LugaresPageState extends State<LugaresPage> {
     var nombre = datos.nombre.trim();
 
     if (nombre.isEmpty) {
-      nombre = sugerido.isNotEmpty ? sugerido : 'Lugar de Google Maps';
+      nombre = sugerido.isNotEmpty ? sugerido : _nombreMaps;
     }
 
     if (nombre.length > 60) nombre = '${nombre.substring(0, 60)}…';
@@ -476,7 +706,7 @@ class _LugaresPageState extends State<LugaresPage> {
 
     _cambiar(() => _lugares.insert(0, nuevo));
 
-    _aviso('Lugar añadido.');
+    _aviso(tr(_tx, 'anadido'));
   }
 
   // ------------------------------------------------------
@@ -517,7 +747,7 @@ class _LugaresPageState extends State<LugaresPage> {
     }
 
     if (uri == null) {
-      _aviso('No se puede abrir este lugar.');
+      _aviso(tr(_tx, 'no_abrir'));
       return;
     }
 
@@ -527,9 +757,9 @@ class _LugaresPageState extends State<LugaresPage> {
         mode: LaunchMode.externalApplication,
       );
 
-      if (!ok) _aviso('No se ha podido abrir Google Maps.');
+      if (!ok) _aviso(tr(_tx, 'no_maps'));
     } catch (_) {
-      _aviso('No se ha podido abrir Google Maps.');
+      _aviso(tr(_tx, 'no_maps'));
     }
   }
 
@@ -539,28 +769,28 @@ class _LugaresPageState extends State<LugaresPage> {
   }
 
   Future<void> _renombrar(_Lugar l) async {
-    final c = TextEditingController(text: l.nombre);
+    final c = TextEditingController(text: l.titulo);
 
     final nombre = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Nombre del lugar'),
+        title: Text(tr(_tx, 'nombre_lugar')),
         content: TextField(
           controller: c,
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
-            labelText: 'Por ejemplo: Parking del centro',
+          decoration: InputDecoration(
+            labelText: tr(_tx, 'ej_nombre'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
+            child: Text(tr(_tx, 'cancelar')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, c.text.trim()),
-            child: const Text('Guardar'),
+            child: Text(tr(_tx, 'guardar')),
           ),
         ],
       ),
@@ -578,8 +808,8 @@ class _LugaresPageState extends State<LugaresPage> {
     _cambiar(() => _lugares.removeAt(i));
 
     _aviso(
-      'Lugar borrado: ${l.nombre}',
-      accion: 'Deshacer',
+      tr(_tx, 'borrado', [l.titulo]),
+      accion: tr(_tx, 'deshacer'),
       alPulsar: () {
         _cambiar(
           () => _lugares.insert(math.min(i, _lugares.length), l),
@@ -605,7 +835,7 @@ class _LugaresPageState extends State<LugaresPage> {
           ? '${_coords(l)}  ·  ±${l.precision!.round()} m'
           : _coords(l);
     } else if (l.esUrl) {
-      detalle = 'Enlace de Google Maps';
+      detalle = tr(_tx, 'enlace_maps');
     } else {
       detalle = l.enlace ?? '';
     }
@@ -632,7 +862,7 @@ class _LugaresPageState extends State<LugaresPage> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  l.nombre,
+                  l.titulo,
                   style: tt.titleSmall
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
@@ -641,33 +871,35 @@ class _LugaresPageState extends State<LugaresPage> {
                 onSelected: (v) {
                   if (v == 'renombrar') _renombrar(l);
                   if (v == 'coords') {
-                    _copiar(_coords(l), 'Coordenadas copiadas.');
+                    _copiar(_coords(l), tr(_tx, 'coords_copiadas'));
                   }
                   if (v == 'enlace') {
-                    _copiar(l.enlace!, 'Enlace copiado.');
+                    _copiar(l.enlace!, tr(_tx, 'enlace_copiado'));
                   }
                   if (v == 'borrar') _borrar(l);
                 },
                 itemBuilder: (_) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'renombrar',
-                    child: Text('Cambiar nombre'),
+                    child: Text(tr(_tx, 'cambiar_nombre')),
                   ),
                   if (l.tieneCoords)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'coords',
-                      child: Text('Copiar coordenadas'),
+                      child: Text(tr(_tx, 'copiar_coords')),
                     ),
                   if (l.enlace != null)
                     PopupMenuItem(
                       value: 'enlace',
                       child: Text(
-                        l.esUrl ? 'Copiar enlace' : 'Copiar dirección',
+                        l.esUrl
+                            ? tr(_tx, 'copiar_enlace')
+                            : tr(_tx, 'copiar_dir'),
                       ),
                     ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'borrar',
-                    child: Text('Borrar'),
+                    child: Text(tr(_tx, 'borrar')),
                   ),
                 ],
               ),
@@ -695,12 +927,12 @@ class _LugaresPageState extends State<LugaresPage> {
                     child: FilledButton.icon(
                       onPressed: () => _abrir(l, navegar: false),
                       icon: const Icon(Icons.map),
-                      label: const Text('Abrir en Google Maps'),
+                      label: Text(tr(_tx, 'abrir_maps')),
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Se abre en Google Maps; desde ahí pulsa «Cómo llegar».',
+                    tr(_tx, 'abre_maps'),
                     style: tt.bodySmall,
                   ),
                 ] else
@@ -710,14 +942,14 @@ class _LugaresPageState extends State<LugaresPage> {
                         child: FilledButton.icon(
                           onPressed: () => _abrir(l, navegar: true),
                           icon: const Icon(Icons.directions),
-                          label: const Text('Cómo llegar'),
+                          label: Text(tr(_tx, 'como_llegar')),
                         ),
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
                         onPressed: () => _abrir(l, navegar: false),
                         icon: const Icon(Icons.map_outlined),
-                        label: const Text('Ver mapa'),
+                        label: Text(tr(_tx, 'ver_mapa')),
                       ),
                     ],
                   ),
@@ -736,7 +968,10 @@ class _LugaresPageState extends State<LugaresPage> {
     final premium = PremiumService.instance.isPremium;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Lugares')),
+      appBar: AppBar(
+        title: Text(tr(_tx, 'titulo')),
+        actions: const [IdiomaButton()],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -753,15 +988,13 @@ class _LugaresPageState extends State<LugaresPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Guardar un sitio',
+                  tr(_tx, 'guardar_sitio'),
                   style: tt.titleMedium
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Guarda con el GPS donde has aparcado, o añade el '
-                  'enlace de un parking que hayas visto en Google Maps. '
-                  'Después pulsa «Cómo llegar» para ir hasta allí.',
+                  tr(_tx, 'intro'),
                   style: tt.bodyMedium,
                 ),
                 const SizedBox(height: 14),
@@ -780,8 +1013,8 @@ class _LugaresPageState extends State<LugaresPage> {
                         : const Icon(Icons.add_location_alt),
                     label: Text(
                       _buscando
-                          ? 'Buscando señal GPS…'
-                          : 'Guardar mi ubicación aquí',
+                          ? tr(_tx, 'buscando_gps')
+                          : tr(_tx, 'guardar_aqui'),
                     ),
                   ),
                 ),
@@ -791,7 +1024,7 @@ class _LugaresPageState extends State<LugaresPage> {
                   child: OutlinedButton.icon(
                     onPressed: _anadirEnlace,
                     icon: const Icon(Icons.add_link),
-                    label: const Text('Añadir enlace o dirección'),
+                    label: Text(tr(_tx, 'anadir_enlace')),
                   ),
                 ),
               ],
@@ -800,9 +1033,7 @@ class _LugaresPageState extends State<LugaresPage> {
 
           if (!premium)
             _BandaPremium(
-              texto: 'La versión gratis guarda hasta $_kMaxGratis lugares '
-                  '(${_lugares.length} guardados). '
-                  'Premium guarda todos los que quieras.',
+              texto: tr(_tx, 'banda_gratis', [_kMaxGratis, _lugares.length]),
             ),
 
           const SizedBox(height: 16),
@@ -811,7 +1042,7 @@ class _LugaresPageState extends State<LugaresPage> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
-                'Todavía no has guardado ningún lugar.',
+                tr(_tx, 'ninguno'),
                 style: tt.bodyMedium,
                 textAlign: TextAlign.center,
               ),
@@ -822,9 +1053,7 @@ class _LugaresPageState extends State<LugaresPage> {
           const SizedBox(height: 4),
 
           Text(
-            'Las ubicaciones y enlaces se guardan solo en tu móvil y no '
-            'se envían a ningún servidor. La app solo usa el GPS cuando '
-            'pulsas el botón.',
+            tr(_tx, 'privacidad'),
             style: tt.bodySmall,
           ),
 
@@ -877,7 +1106,7 @@ class _BandaPremium extends StatelessWidget {
             onPressed: () {
               requirePremium(context);
             },
-            child: const Text('Premium'),
+            child: Text(tr(_tx, 'premium')),
           ),
         ],
       ),
