@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
@@ -13,7 +15,7 @@ import 'premium.dart';
 /// Móvil colocado plano, con la parte superior apuntando al frente.
 ///
 /// GRATIS:  dos relojes (lateral y frontal) + vista 3D inclinada.
-/// PREMIUM: calzos dibujados y centímetros exactos para nivelar.
+/// PREMIUM: calzos dibujados, centímetros exactos y aviso sonoro al nivelar.
 
 /// Tolerancia para dar la autocaravana por nivelada (grados).
 const double _kTol = 1.0;
@@ -183,6 +185,20 @@ const Map<String, List<String>> _tx = {
     "Avec « Stable », le niveau bouge plus lentement et ignore les vibrations et les petits mouvements. S'il vous semble lent, utilisez « Normal » ou « Rapide ».",
     'Con "Stabile" il livello si muove più lentamente e ignora vibrazioni e piccoli movimenti. Se lo trovi lento, usa "Normale" o "Veloce".',
   ],
+  'sonido': [
+    'Aviso sonoro al nivelar',
+    'Sound alert when level',
+    'Signalton beim Ausrichten',
+    'Alerte sonore à la mise à niveau',
+    'Avviso sonoro in piano',
+  ],
+  'sonido_ayuda': [
+    'Pitidos cada vez más rápidos al acercarte al nivel y un doble tono cuando estás nivelado. Así ajustas los calzos sin mirar el móvil. Función Premium.',
+    'Beeps get faster as you get closer to level, and a double tone sounds when you are level. Adjust the wedges without looking at your phone. Premium feature.',
+    'Die Pieptöne werden schneller, je näher du dem Ausgleich kommst, und ein Doppelton ertönt, sobald du eben stehst. So stellst du die Keile ein, ohne aufs Handy zu schauen. Premium-Funktion.',
+    "Les bips s'accélèrent à mesure que vous approchez du niveau, et une double tonalité retentit quand vous êtes à niveau. Réglez les cales sans regarder le téléphone. Fonction Premium.",
+    'I bip diventano più rapidi man mano che ti avvicini al piano e un doppio tono suona quando sei in piano. Regola i cunei senza guardare il telefono. Funzione Premium.',
+  ],
   'medidas': [
     'Medidas de tu autocaravana',
     'Your motorhome dimensions',
@@ -193,6 +209,63 @@ const Map<String, List<String>> _tx = {
   'via': ['Ancho de vía', 'Track width', 'Spurweite', 'Largeur de voie', 'Larghezza carreggiata'],
   'ejes': ['Distancia entre ejes', 'Wheelbase', 'Radstand', 'Empattement', 'Passo'],
 };
+
+// ======================================================
+// GENERADOR DE SONIDOS (WAV creado en memoria, sin archivos)
+// ======================================================
+
+/// Crea un WAV mono de 16 bits a partir de una lista de notas.
+/// Cada nota es [frecuencia en Hz, duración en ms]; frecuencia 0 = silencio.
+Uint8List _generarWav(List<List<num>> notas) {
+  const sr = 22050;
+  final muestras = <int>[];
+
+  for (final n in notas) {
+    final f = n[0].toDouble();
+    final cuenta = (sr * n[1] / 1000).round();
+
+    for (var i = 0; i < cuenta; i++) {
+      var v = 0.0;
+
+      if (f > 0) {
+        // Entrada y salida suaves (10 ms) para evitar "clics".
+        final env = math.min(1.0, math.min(i, cuenta - 1 - i) / (sr * 0.01));
+        v = math.sin(2 * math.pi * f * i / sr) * 0.6 * env;
+      }
+
+      muestras.add((v * 32767).round());
+    }
+  }
+
+  final datos = muestras.length * 2;
+  final b = ByteData(44 + datos);
+
+  void texto(int pos, String s) {
+    for (var i = 0; i < s.length; i++) {
+      b.setUint8(pos + i, s.codeUnitAt(i));
+    }
+  }
+
+  texto(0, 'RIFF');
+  b.setUint32(4, 36 + datos, Endian.little);
+  texto(8, 'WAVE');
+  texto(12, 'fmt ');
+  b.setUint32(16, 16, Endian.little);
+  b.setUint16(20, 1, Endian.little);
+  b.setUint16(22, 1, Endian.little);
+  b.setUint32(24, sr, Endian.little);
+  b.setUint32(28, sr * 2, Endian.little);
+  b.setUint16(32, 2, Endian.little);
+  b.setUint16(34, 16, Endian.little);
+  texto(36, 'data');
+  b.setUint32(40, datos, Endian.little);
+
+  for (var i = 0; i < muestras.length; i++) {
+    b.setInt16(44 + i * 2, muestras[i], Endian.little);
+  }
+
+  return b.buffer.asUint8List();
+}
 
 class InclinometroPage extends StatefulWidget {
   const InclinometroPage({super.key});
@@ -228,6 +301,15 @@ class _InclinometroPageState extends State<InclinometroPage>
   // Giro de la cámara 3D (se cambia arrastrando con el dedo).
   double _azim = _kAzimInicial;
 
+  // ---------- Aviso sonoro (Premium) ----------
+  final AudioPlayer _player = AudioPlayer();
+  Timer? _timerSonido;
+  bool _sonido = false;
+  bool _avisadoNivel = false;
+  int _msDesdeBip = 0;
+  late final Uint8List _bipCorto;
+  late final Uint8List _bipNivel;
+
   // Suavizado por nivel de estabilidad: cuanto más pequeño, más estable
   // (y más lento) se mueve el nivel.
   static const List<double> _pesos = [0.07, 0.03, 0.012];
@@ -236,12 +318,24 @@ class _InclinometroPageState extends State<InclinometroPage>
   static const List<double> _umbrales = [0.05, 0.10, 0.15];
 
   void _alCambiarPremium() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _actualizarTimerSonido();
   }
 
   @override
   void initState() {
     super.initState();
+
+    _bipCorto = _generarWav([
+      [1000, 70],
+    ]);
+
+    _bipNivel = _generarWav([
+      [880, 120],
+      [0, 60],
+      [1318, 260],
+    ]);
 
     PremiumService.instance.addListener(_alCambiarPremium);
 
@@ -304,6 +398,8 @@ class _InclinometroPageState extends State<InclinometroPage>
   @override
   void dispose() {
     PremiumService.instance.removeListener(_alCambiarPremium);
+    _timerSonido?.cancel();
+    _player.dispose();
     _sub?.cancel();
     _anim.dispose();
 
@@ -393,6 +489,86 @@ class _InclinometroPageState extends State<InclinometroPage>
   }
 
   // ------------------------------------------------------
+  // Aviso sonoro (Premium)
+  // ------------------------------------------------------
+
+  void _actualizarTimerSonido() {
+    final activo = _sonido && PremiumService.instance.isPremium;
+
+    if (activo && _timerSonido == null) {
+      _msDesdeBip = 0;
+      _timerSonido = Timer.periodic(
+        const Duration(milliseconds: 100),
+        _tickSonido,
+      );
+    } else if (!activo && _timerSonido != null) {
+      _timerSonido?.cancel();
+      _timerSonido = null;
+      _avisadoNivel = false;
+    }
+  }
+
+  Future<void> _reproducir(Uint8List datos) async {
+    try {
+      await _player.play(BytesSource(datos, mimeType: 'audio/wav'));
+    } catch (_) {}
+  }
+
+  void _tickSonido(Timer t) {
+    if (!mounted || _primera) return;
+
+    final peor = math.max(_rollC.abs(), _pitchC.abs());
+
+    // Nivelada: doble tono una sola vez.
+    if (peor <= _kTol) {
+      if (!_avisadoNivel) {
+        _avisadoNivel = true;
+        _reproducir(_bipNivel);
+      }
+      _msDesdeBip = 0;
+      return;
+    }
+
+    // Se vuelve a armar el aviso solo si te desniveles de verdad.
+    if (peor > _kTol + 0.6) {
+      _avisadoNivel = false;
+    } else if (_avisadoNivel) {
+      return;
+    }
+
+    // Muy lejos del nivel: silencio.
+    if (peor > 8) {
+      _msDesdeBip = 0;
+      return;
+    }
+
+    // Cuanto más cerca del nivel, más rápidos los pitidos
+    // (de 1200 ms a 8° hasta 250 ms cerca de la tolerancia).
+    final f = ((peor - _kTol) / (8 - _kTol)).clamp(0.0, 1.0).toDouble();
+    final intervalo = 250 + 950 * f;
+
+    _msDesdeBip += 100;
+
+    if (_msDesdeBip >= intervalo) {
+      _msDesdeBip = 0;
+      _reproducir(_bipCorto);
+    }
+  }
+
+  Future<void> _cambiarSonido(bool v) async {
+    if (v && !await requirePremium(context)) return;
+    if (!mounted) return;
+
+    setState(() => _sonido = v);
+    _actualizarTimerSonido();
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('incl_sonido', v);
+    } catch (_) {}
+  }
+
+  // ------------------------------------------------------
   // Calibración guardada en el móvil
   // ------------------------------------------------------
 
@@ -402,6 +578,7 @@ class _InclinometroPageState extends State<InclinometroPage>
       final r = prefs.getDouble('incl_roll_off');
       final p = prefs.getDouble('incl_pitch_off');
       final est = prefs.getInt('incl_estabilidad');
+      final son = prefs.getBool('incl_sonido');
 
       if (!mounted) return;
 
@@ -412,7 +589,11 @@ class _InclinometroPageState extends State<InclinometroPage>
         }
 
         if (est != null && est >= 0 && est <= 2) _estabilidad = est;
+
+        _sonido = son ?? false;
       });
+
+      _actualizarTimerSonido();
     } catch (_) {}
   }
 
@@ -692,6 +873,32 @@ class _InclinometroPageState extends State<InclinometroPage>
                   ),
                 ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // ---------- AVISO SONORO (PREMIUM) ----------
+          Container(
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: cs.outlineVariant.withValues(alpha: 0.5),
+              ),
+            ),
+            child: SwitchListTile(
+              secondary: Icon(
+                premium ? Icons.volume_up : Icons.lock_outline,
+                color: const Color(0xFFFBBF24),
+              ),
+              title: Text(
+                tr(_tx, 'sonido'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(tr(_tx, 'sonido_ayuda')),
+              value: premium && _sonido,
+              onChanged: _cambiarSonido,
             ),
           ),
 
