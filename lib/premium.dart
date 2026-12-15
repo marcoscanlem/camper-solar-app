@@ -10,7 +10,13 @@ import 'idiomas.dart';
 const bool kPremiumTestMode = true;
 
 // Texto del precio (cuando exista la compra real se leerá de Play Console).
-const String kPremiumPriceText = '2,99 €';
+const String kPremiumPriceText = '1,99 €';
+
+// ---------------------------------------------------------------------------
+// Límites de la versión gratuita (se usan en el resto de pantallas).
+// ---------------------------------------------------------------------------
+const int kFreeMaxPlaces = 1; // lugares guardados
+const int kFreeMaxDevices = 5; // equipos en la pantalla Energía
 
 const Color _kBg = Color(0xFF0F172A);
 const Color _kCard = Color(0xFF1E293B);
@@ -29,25 +35,81 @@ const Map<String, List<String>> _tx = {
     'Cunei in centimetri',
   ],
   'f1_s': [
-    'Vista 3D y cm exactos para nivelar cada rueda',
-    '3D view and exact cm to level each wheel',
-    '3D-Ansicht und genaue cm zum Ausgleichen jedes Rades',
-    'Vue 3D et cm exacts pour mettre chaque roue à niveau',
-    'Vista 3D e cm esatti per livellare ogni ruota',
+    'Nivela a la primera: vista 3D y cm exactos por rueda',
+    'Level first time: 3D view and exact cm per wheel',
+    'Gleich beim ersten Mal ausgleichen: 3D-Ansicht und genaue cm pro Rad',
+    'Mettez à niveau du premier coup : vue 3D et cm exacts par roue',
+    'Livella al primo colpo: vista 3D e cm esatti per ruota',
   ],
-  'f2_t': [
-    'Perfiles de vehículo',
-    'Vehicle profiles',
-    'Fahrzeugprofile',
-    'Profils de véhicule',
-    'Profili del veicolo',
+  'f6_t': [
+    'Aviso sonoro al nivelar',
+    'Sound alert when level',
+    'Signalton beim Ausrichten',
+    'Alerte sonore à la mise à niveau',
+    'Avviso sonoro in piano',
   ],
-  'f2_s': [
-    'Guarda las medidas de tu autocaravana',
-    "Save your motorhome's dimensions",
-    'Speichere die Maße deines Wohnmobils',
-    'Enregistrez les dimensions de votre camping-car',
-    'Salva le misure del tuo camper',
+  'f6_s': [
+    'Ajusta los calzos sin mirar el móvil: suena cuando estás nivelado',
+    'Adjust the wedges without looking at your phone: it beeps when you are level',
+    'Keile einstellen, ohne aufs Handy zu schauen: es piept, sobald du eben stehst',
+    'Réglez les cales sans regarder le téléphone : il sonne quand vous êtes à niveau',
+    'Regola i cunei senza guardare il telefono: suona quando sei in piano',
+  ],
+  'f7_t': [
+    'Lugares ilimitados',
+    'Unlimited places',
+    'Unbegrenzte Orte',
+    'Lieux illimités',
+    'Luoghi illimitati',
+  ],
+  'f7_s': [
+    'Guarda todos los sitios donde aparcas, no solo uno',
+    'Save every place where you park, not just one',
+    'Speichere alle Orte, an denen du parkst, nicht nur einen',
+    'Enregistrez tous les endroits où vous stationnez, pas un seul',
+    'Salva tutti i posti dove parcheggi, non solo uno',
+  ],
+  'f8_t': [
+    'Equipos ilimitados',
+    'Unlimited appliances',
+    'Unbegrenzte Geräte',
+    'Appareils illimités',
+    'Apparecchi illimitati',
+  ],
+  'f8_s': [
+    'Añade todos tus aparatos al cálculo de Energía',
+    'Add all your appliances to the Energy calculation',
+    'Füge alle deine Geräte zur Energieberechnung hinzu',
+    "Ajoutez tous vos appareils au calcul d'Énergie",
+    "Aggiungi tutti i tuoi apparecchi al calcolo dell'Energia",
+  ],
+  'f9_t': [
+    'Checklist personalizada',
+    'Custom checklist',
+    'Eigene Checkliste',
+    'Checklist personnalisée',
+    'Checklist personalizzata',
+  ],
+  'f9_s': [
+    'Crea tus propias tareas al salir y al llegar',
+    'Create your own tasks for leaving and arriving',
+    'Erstelle deine eigenen Aufgaben für Abfahrt und Ankunft',
+    'Créez vos propres tâches au départ et à l\'arrivée',
+    'Crea le tue attività per la partenza e l\'arrivo',
+  ],
+  'f10_t': [
+    'Sol y sombra',
+    'Sun and shade',
+    'Sonne und Schatten',
+    'Soleil et ombre',
+    'Sole e ombra',
+  ],
+  'f10_s': [
+    'Trayectoria del sol durante el día y consejo para orientar y buscar sombra',
+    'Sun path through the day and tips to position and find shade',
+    'Sonnenverlauf über den Tag und Tipps zum Ausrichten und für Schatten',
+    'Trajectoire du soleil dans la journée et conseils pour s\'orienter et trouver de l\'ombre',
+    'Percorso del sole durante il giorno e consigli per orientarti e trovare ombra',
   ],
   'f3_t': [
     'Informe en PDF',
@@ -76,6 +138,20 @@ const Map<String, List<String>> _tx = {
     'Speichere z. B. „Sommer“ und „Winter“',
     'Enregistrez par exemple « été » et « hiver »',
     'Salva ad esempio "estate" e "inverno"',
+  ],
+  'f2_t': [
+    'Perfiles de vehículo',
+    'Vehicle profiles',
+    'Fahrzeugprofile',
+    'Profils de véhicule',
+    'Profili del veicolo',
+  ],
+  'f2_s': [
+    'Guarda las medidas de tu autocaravana',
+    "Save your motorhome's dimensions",
+    'Speichere die Maße deines Wohnmobils',
+    'Enregistrez les dimensions de votre camping-car',
+    'Salva le misure del tuo camper',
   ],
   'f5_t': [
     'Modo noche',
@@ -232,9 +308,14 @@ class _Feature {
 // Edita esta lista según las funciones premium que vayamos terminando.
 const List<_Feature> _features = [
   _Feature(Icons.straighten, 'f1_t', 'f1_s'),
-  _Feature(Icons.directions_car, 'f2_t', 'f2_s'),
+  _Feature(Icons.volume_up, 'f6_t', 'f6_s'),
+  _Feature(Icons.place, 'f7_t', 'f7_s'),
+  _Feature(Icons.electrical_services, 'f8_t', 'f8_s'),
+  _Feature(Icons.checklist, 'f9_t', 'f9_s'),
+  _Feature(Icons.wb_sunny, 'f10_t', 'f10_s'),
   _Feature(Icons.picture_as_pdf, 'f3_t', 'f3_s'),
   _Feature(Icons.folder_copy, 'f4_t', 'f4_s'),
+  _Feature(Icons.directions_car, 'f2_t', 'f2_s'),
   _Feature(Icons.nightlight_round, 'f5_t', 'f5_s'),
 ];
 
