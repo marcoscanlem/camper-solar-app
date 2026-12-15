@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'idiomas.dart';
 import 'inclinometro.dart';
+import 'premium.dart';
 
 /// ORIENTACIÓN SOLAR CAMPERPRO
 ///
@@ -16,8 +17,11 @@ import 'inclinometro.dart';
 ///  - Móvil plano: la parte superior del móvil apunta al frente.
 ///  - Móvil en el soporte del salpicadero: la parte trasera del móvil
 ///    mira al frente.
-/// Alrededor aparecen los puntos cardinales, el recorrido del sol, y el sol
-/// y la luna moviéndose con la hora, con sus salidas y puestas.
+/// Alrededor aparecen los puntos cardinales, y el sol y la luna moviéndose
+/// con la hora, con sus salidas y puestas.
+///
+/// GRATIS:  brújula, posición del sol y la luna, salida y puesta.
+/// PREMIUM: recorrido del sol durante el día y consejo de sol y sombra.
 ///
 /// El sol y la luna se calculan en el móvil con fórmulas astronómicas
 /// (no necesita internet).
@@ -225,6 +229,49 @@ const Map<String, List<String>> _tx = {
     'Die der Sonne abgewandte Seite liegt im Schatten.',
     "Le côté opposé au soleil sera à l'ombre.",
     "Il lato opposto al sole sarà all'ombra.",
+  ],
+  'premium': ['Premium', 'Premium', 'Premium', 'Premium', 'Premium'],
+  'banda_sol': [
+    'Con Premium ves el recorrido del sol durante el día y recibes consejo de orientación para buscar sol o sombra.',
+    'With Premium you see the sun path through the day and get orientation tips to find sun or shade.',
+    'Mit Premium siehst du den Sonnenverlauf über den Tag und erhältst Tipps zur Ausrichtung für Sonne oder Schatten.',
+    "Avec Premium, vous voyez la trajectoire du soleil dans la journée et recevez des conseils d'orientation pour chercher le soleil ou l'ombre.",
+    'Con Premium vedi il percorso del sole durante il giorno e ricevi consigli di orientamento per cercare sole o ombra.',
+  ],
+  'consejo_t': [
+    'Consejo de sol y sombra',
+    'Sun and shade tips',
+    'Tipps für Sonne und Schatten',
+    'Conseils soleil et ombre',
+    'Consigli per sole e ombra',
+  ],
+  'consejo_sol': [
+    'Para tener sol en el lado derecho (puerta y toldo) al mediodía, aparca con el frente hacia el {0} ({1}°).',
+    'To get sun on the right side (door and awning) at midday, park with the front facing {0} ({1}°).',
+    'Für Sonne auf der rechten Seite (Tür und Markise) zur Mittagszeit parke mit der Front nach {0} ({1}°).',
+    "Pour avoir du soleil du côté droit (porte et store) à midi, stationnez l'avant vers le {0} ({1}°).",
+    'Per avere il sole sul lato destro (porta e veranda) a mezzogiorno, parcheggia con il frontale verso {0} ({1}°).',
+  ],
+  'consejo_sombra': [
+    'Para tener a la sombra el lado derecho (puerta y toldo) al mediodía, aparca con el frente hacia el {0} ({1}°). El sol te dará por el lado izquierdo.',
+    'To keep the right side (door and awning) in shade at midday, park with the front facing {0} ({1}°). The sun will hit the left side.',
+    'Damit die rechte Seite (Tür und Markise) mittags im Schatten liegt, parke mit der Front nach {0} ({1}°). Die Sonne scheint dann von der linken Seite.',
+    "Pour garder le côté droit (porte et store) à l'ombre à midi, stationnez l'avant vers le {0} ({1}°). Le soleil vous éclairera par le côté gauche.",
+    "Per tenere all'ombra il lato destro (porta e veranda) a mezzogiorno, parcheggia con il frontale verso {0} ({1}°). Il sole ti illuminerà dal lato sinistro.",
+  ],
+  'consejo_actual': [
+    'Con tu rumbo actual, el sol de mediodía te da {0}.',
+    'With your current heading, the midday sun shines on you {0}.',
+    'Mit deinem aktuellen Kurs scheint die Mittagssonne {0}.',
+    'Avec votre cap actuel, le soleil de midi vous éclaire {0}.',
+    'Con la tua direzione attuale, il sole di mezzogiorno ti illumina {0}.',
+  ],
+  'consejo_sin_sol': [
+    'Este día el sol no llega a salir sobre el horizonte: no hay consejo de orientación.',
+    'On this day the sun does not rise above the horizon: there are no orientation tips.',
+    'An diesem Tag geht die Sonne nicht über den Horizont: es gibt keine Ausrichtungstipps.',
+    "Ce jour-là, le soleil ne se lève pas au-dessus de l'horizon : pas de conseil d'orientation.",
+    "In questo giorno il sole non sorge sopra l'orizzonte: nessun consiglio di orientamento.",
   ],
   'luna': ['Luna', 'Moon', 'Mond', 'Lune', 'Luna'],
   'luna_pide': [
@@ -679,9 +726,15 @@ void _lineaPunteada(Canvas canvas, Offset a, Offset b, Paint paint) {
   }
 }
 
-/// Anillo con los puntos cardinales, recorrido del sol y marcas de
-/// salida y puesta. Se dibuja detrás de la autocaravana.
-void _pintarFondo(Canvas canvas, Proy3 p, double rumboVan, _Dia? dia) {
+/// Anillo con los puntos cardinales, recorrido del sol (solo Premium) y
+/// marcas de salida y puesta. Se dibuja detrás de la autocaravana.
+void _pintarFondo(
+  Canvas canvas,
+  Proy3 p,
+  double rumboVan,
+  _Dia? dia,
+  bool trayectoria,
+) {
   // Anillo en el suelo
   final ruta = Path();
 
@@ -770,11 +823,13 @@ void _pintarFondo(Canvas canvas, Proy3 p, double rumboVan, _Dia? dia) {
 
   if (dia == null) return;
 
-  // Recorrido del sol durante el día
-  final punto = Paint()..color = _kSol.withValues(alpha: 0.7);
+  // Recorrido del sol durante el día (Premium)
+  if (trayectoria) {
+    final punto = Paint()..color = _kSol.withValues(alpha: 0.7);
 
-  for (final s in dia.trayectoria) {
-    canvas.drawCircle(_enEsfera(p, rumboVan, s.rumbo, s.alt), 2, punto);
+    for (final s in dia.trayectoria) {
+      canvas.drawCircle(_enEsfera(p, rumboVan, s.rumbo, s.alt), 2, punto);
+    }
   }
 
   // Salida y puesta del sol en el horizonte
@@ -997,9 +1052,15 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
 
   _Dia? _datos;
 
+  void _alCambiarPremium() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+
+    PremiumService.instance.addListener(_alCambiarPremium);
 
     _anim = AnimationController(
       vsync: this,
@@ -1030,6 +1091,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
 
   @override
   void dispose() {
+    PremiumService.instance.removeListener(_alCambiarPremium);
     _subA?.cancel();
     _subM?.cancel();
     _timerSensor?.cancel();
@@ -1392,6 +1454,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
     required _FaseLuna? fase,
     required _Dia? dia,
     required bool norte,
+    required bool premium,
   }) {
     return Container(
       height: 400,
@@ -1426,7 +1489,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
                 textColor: Colors.white.withValues(alpha: 0.85),
                 modoSolar: true,
                 alFondo: (canvas, p) =>
-                    _pintarFondo(canvas, p, rumbo, dia),
+                    _pintarFondo(canvas, p, rumbo, dia, premium),
                 alFrente: (canvas, p) => _pintarFrente(
                   canvas,
                   p,
@@ -1723,7 +1786,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
     );
   }
 
-  Widget _tarjetaSol(_Pos? sol, _Dia? dia, double rumbo) {
+  Widget _tarjetaSol(_Pos? sol, _Dia? dia, double rumbo, bool premium) {
     final tt = Theme.of(context).textTheme;
 
     final filas = <Widget>[];
@@ -1786,7 +1849,8 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
         );
       }
 
-      if (dia.horaMax != null && dia.altMax > 0) {
+      // Punto más alto del sol: función Premium
+      if (premium && dia.horaMax != null && dia.altMax > 0) {
         filas.add(
           _fila(
             Icons.light_mode,
@@ -1828,6 +1892,62 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
           style: tt.bodySmall,
         ),
       ],
+    );
+  }
+
+  /// Consejo de sol y sombra (Premium): hacia dónde orientar el frente.
+  Widget _tarjetaConsejo(_Dia? dia, double rumbo, bool premium) {
+    final hijos = <Widget>[];
+
+    if (!premium) {
+      hijos.add(_BandaPremium(texto: tr(_tx, 'banda_sol')));
+    } else if (dia == null) {
+      hijos.add(
+        _fila(Icons.info_outline, Colors.white70, tr(_tx, 'sol_pide')),
+      );
+    } else if (dia.horaMax == null || dia.altMax <= 0) {
+      hijos.add(
+        _fila(Icons.info_outline, Colors.white70, tr(_tx, 'consejo_sin_sol')),
+      );
+    } else {
+      final sol = dia.rumboMax;
+
+      // Sol a la derecha: el sol queda 90° a la derecha del frente.
+      final conSol = (sol - 90 + 360) % 360;
+
+      // Sombra a la derecha: el sol queda 90° a la izquierda del frente.
+      final conSombra = (sol + 90) % 360;
+
+      hijos.add(
+        _fila(
+          Icons.wb_sunny,
+          _kSol,
+          tr(_tx, 'consejo_sol', [_nombreRumbo(conSol), conSol.round()]),
+        ),
+      );
+
+      hijos.add(
+        _fila(
+          Icons.cloud_outlined,
+          const Color(0xFFBFD4FF),
+          tr(_tx, 'consejo_sombra',
+              [_nombreRumbo(conSombra), conSombra.round()]),
+        ),
+      );
+
+      hijos.add(
+        _fila(
+          Icons.explore,
+          Colors.white70,
+          tr(_tx, 'consejo_actual', [_lado(sol, rumbo)]),
+        ),
+      );
+    }
+
+    return _tarjeta(
+      titulo: tr(_tx, 'consejo_t'),
+      icono: premium ? Icons.tips_and_updates : Icons.lock_outline,
+      hijos: hijos,
     );
   }
 
@@ -1902,6 +2022,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
     final la = _lat;
     final lo = _lon;
     final t = _tiempo;
+    final premium = PremiumService.instance.isPremium;
 
     _Pos? sol;
     _Pos? luna;
@@ -1919,7 +2040,7 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
     return Scaffold(
       appBar: AppBar(
         title: Text(tr(_tx, 'titulo')),
-        actions: const [IdiomaButton()],
+        actions: const [IdiomaButton(), PremiumButton()],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -1932,13 +2053,65 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
             fase: fase,
             dia: dia,
             norte: norte,
+            premium: premium,
           ),
           _tarjetaTiempo(),
-          _tarjetaSol(sol, dia, rumbo),
+          _tarjetaSol(sol, dia, rumbo, premium),
+          _tarjetaConsejo(dia, rumbo, premium),
           _tarjetaLuna(luna, fase, dia, rumbo),
           _tarjetaBrujula(rumbo),
           _tarjetaUbicacion(),
           const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+}
+
+// ======================================================
+// BANDA "FUNCIÓN PREMIUM"
+// ======================================================
+
+class _BandaPremium extends StatelessWidget {
+  const _BandaPremium({required this.texto});
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    const ambar = Color(0xFFFBBF24);
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: ambar.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ambar.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock_outline, color: ambar),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              texto,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: () {
+              requirePremium(context);
+            },
+            child: Text(tr(_tx, 'premium')),
+          ),
         ],
       ),
     );
