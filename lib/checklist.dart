@@ -6,10 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'idiomas.dart';
+import 'premium.dart';
 
 /// CHECKLIST CAMPERPRO
 /// Dos listas de recordatorio: "Al salir" y "Al llegar".
-/// Se pueden marcar, editar, borrar cualquier tarea y crear tareas nuevas.
+/// GRATIS:  marcar, borrar y restaurar tareas.
+/// PREMIUM: crear tareas nuevas y editar el texto de las existentes.
 /// Todo se guarda en el móvil.
 ///
 /// Las tareas de serie se traducen al cambiar de idioma. Las que escribe el
@@ -181,6 +183,14 @@ const Map<String, List<String>> _tx = {
   'cancelar': ['Cancelar', 'Cancel', 'Abbrechen', 'Annuler', 'Annulla'],
   'anadir': ['Añadir', 'Add', 'Hinzufügen', 'Ajouter', 'Aggiungi'],
   'guardar': ['Guardar', 'Save', 'Speichern', 'Enregistrer', 'Salva'],
+  'premium': ['Premium', 'Premium', 'Premium', 'Premium', 'Premium'],
+  'banda_check': [
+    'Con Premium creas tus propias tareas y editas las de serie.',
+    'With Premium you can create your own tasks and edit the default ones.',
+    'Mit Premium erstellst du eigene Aufgaben und bearbeitest die vorgegebenen.',
+    'Avec Premium, créez vos propres tâches et modifiez celles par défaut.',
+    'Con Premium crei le tue attività e modifichi quelle predefinite.',
+  ],
   'nueva_salir': [
     'Nueva tarea al salir',
     'New task when leaving',
@@ -446,10 +456,21 @@ class _ChecklistPageState extends State<ChecklistPage> {
 
   List<_Tarea> get _lista => _salir ? _listaSalir : _listaLlegar;
 
+  void _alCambiarPremium() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    PremiumService.instance.addListener(_alCambiarPremium);
     _cargar();
+  }
+
+  @override
+  void dispose() {
+    PremiumService.instance.removeListener(_alCambiarPremium);
+    super.dispose();
   }
 
   // ------------------------------------------------------
@@ -574,6 +595,10 @@ class _ChecklistPageState extends State<ChecklistPage> {
   }
 
   Future<void> _nuevaTarea() async {
+    // Función Premium: si no lo es, se abre la pantalla Premium.
+    if (!await requirePremium(context)) return;
+    if (!mounted) return;
+
     final texto = await _pedirTexto(
       titulo: _salir ? tr(_tx, 'nueva_salir') : tr(_tx, 'nueva_llegar'),
       boton: tr(_tx, 'anadir'),
@@ -585,6 +610,10 @@ class _ChecklistPageState extends State<ChecklistPage> {
   }
 
   Future<void> _editar(int i) async {
+    // Función Premium: si no lo es, se abre la pantalla Premium.
+    if (!await requirePremium(context)) return;
+    if (!mounted) return;
+
     final lista = _lista;
     if (i >= lista.length) return;
 
@@ -1012,6 +1041,44 @@ class _ChecklistPageState extends State<ChecklistPage> {
     );
   }
 
+  /// Banda que anuncia las tareas propias como función Premium.
+  Widget _bandaPremium() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: _kAmbar.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _kAmbar.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock_outline, color: _kAmbar),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              tr(_tx, 'banda_check'),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: () {
+              requirePremium(context);
+            },
+            child: Text(tr(_tx, 'premium')),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ------------------------------------------------------
   // Pantalla
   // ------------------------------------------------------
@@ -1019,6 +1086,7 @@ class _ChecklistPageState extends State<ChecklistPage> {
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
+    final premium = PremiumService.instance.isPremium;
 
     final lista = _lista;
     final total = lista.length;
@@ -1071,7 +1139,7 @@ class _ChecklistPageState extends State<ChecklistPage> {
         onPressed: _nuevaTarea,
         backgroundColor: acento,
         foregroundColor: _kOscuro,
-        icon: const Icon(Icons.add),
+        icon: Icon(premium ? Icons.add : Icons.lock_outline),
         label: Text(
           tr(_tx, 'nueva_tarea'),
           style: const TextStyle(fontWeight: FontWeight.w800),
@@ -1106,6 +1174,8 @@ class _ChecklistPageState extends State<ChecklistPage> {
           ),
 
           const SizedBox(height: 16),
+
+          if (!premium) _bandaPremium(),
 
           if (lista.isEmpty)
             Padding(
