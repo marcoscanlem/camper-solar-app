@@ -18,11 +18,11 @@ import 'premium.dart';
 ///  - direcciones escritas o coordenadas.
 /// Todo se guarda SOLO en el móvil.
 ///
-/// GRATIS:  hasta [_kMaxGratis] lugares.
+/// GRATIS:  hasta [kFreeMaxPlaces] lugares (definido en premium.dart).
 /// PREMIUM: todos los que quieras.
 
-/// Máximo de lugares en la versión gratis (pon 1 para limitarlo más).
-const int _kMaxGratis = 3;
+/// Máximo de lugares en la versión gratis.
+const int _kMaxGratis = kFreeMaxPlaces;
 
 // ---------------------------------------------------------------------------
 // Textos en cinco idiomas: español, English, Deutsch, Français, Italiano
@@ -44,11 +44,11 @@ const Map<String, List<String>> _tx = {
     'Luogo di Google Maps',
   ],
   'limite_gratis': [
-    'La versión gratis guarda hasta {0} lugares. Borra alguno o pásate a Premium.',
-    'The free version saves up to {0} places. Delete one or go Premium.',
-    'Die kostenlose Version speichert bis zu {0} Orte. Lösche einen oder hole dir Premium.',
-    "La version gratuite enregistre jusqu'à {0} lieux. Supprimez-en un ou passez à Premium.",
-    'La versione gratuita salva fino a {0} luoghi. Eliminane uno o passa a Premium.',
+    'Límite de la versión gratis alcanzado ({0}). Borra alguno o pásate a Premium.',
+    'Free version limit reached ({0}). Delete one or go Premium.',
+    'Limit der kostenlosen Version erreicht ({0}). Lösche einen Ort oder hole dir Premium.',
+    'Limite de la version gratuite atteinte ({0}). Supprimez un lieu ou passez à Premium.',
+    'Limite della versione gratuita raggiunto ({0}). Elimina un luogo o passa a Premium.',
   ],
   'premium': ['Premium', 'Premium', 'Premium', 'Premium', 'Premium'],
   'gps_off': [
@@ -230,11 +230,11 @@ const Map<String, List<String>> _tx = {
     'Aggiungi link o indirizzo',
   ],
   'banda_gratis': [
-    'La versión gratis guarda hasta {0} lugares ({1} guardados). Premium guarda todos los que quieras.',
-    'The free version saves up to {0} places ({1} saved). Premium saves as many as you like.',
-    'Die kostenlose Version speichert bis zu {0} Orte ({1} gespeichert). Premium speichert beliebig viele.',
-    'La version gratuite enregistre jusqu\'à {0} lieux ({1} enregistrés). Premium en enregistre autant que vous voulez.',
-    'La versione gratuita salva fino a {0} luoghi ({1} salvati). Premium ne salva quanti vuoi.',
+    'Lugares guardados: {1}/{0}. Con Premium guardas todos los que quieras.',
+    'Saved places: {1}/{0}. Premium saves as many as you like.',
+    'Gespeicherte Orte: {1}/{0}. Premium speichert beliebig viele.',
+    'Lieux enregistrés : {1}/{0}. Premium en enregistre autant que vous voulez.',
+    'Luoghi salvati: {1}/{0}. Premium ne salva quanti vuoi.',
   ],
   'ninguno': [
     'Todavía no has guardado ningún lugar.',
