@@ -12,8 +12,9 @@ import 'premium.dart';
 
 /// ORIENTACIÓN SOLAR CAMPERPRO
 ///
-/// Muestra la autocaravana (la misma del inclinómetro) girando según la
-/// brújula del móvil: el frente de la autocaravana es el frente del móvil.
+/// La autocaravana (la misma del inclinómetro) queda SIEMPRE fija en la
+/// pantalla, con el frente hacia arriba. Lo que gira con la brújula es el
+/// cielo: los puntos cardinales, el sol y la luna.
 ///  - Móvil plano: la parte superior del móvil apunta al frente.
 ///  - Móvil en el soporte del salpicadero: la parte trasera del móvil
 ///    mira al frente.
@@ -31,6 +32,11 @@ const double _rad = math.pi / 180;
 /// Radio (cm) de la esfera donde se dibujan los puntos cardinales,
 /// el sol y la luna.
 const double _radioCielo = 380;
+
+/// Ángulo (grados) desde el que se ve la autocaravana. Es FIJO: la
+/// autocaravana nunca gira en la pantalla. Si la ves de lado o desde otro
+/// ángulo, prueba con 90, 180 o 270 hasta que el frente quede hacia arriba.
+const double _azimVista = 0;
 
 const Color _kSol = Color(0xFFFBBF24);
 
@@ -673,6 +679,7 @@ List<Color> _cielo(double? alt) {
 
 /// Punto de la esfera del cielo (rumbo y altura en grados) en pantalla.
 /// El sistema de la autocaravana gira con el rumbo, así que se resta.
+/// La autocaravana está fija en la pantalla: es el cielo el que gira.
 Offset _enEsfera(
   Proy3 p,
   double rumboVan,
@@ -1483,7 +1490,9 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
                 calzoTI: 0,
                 calzoTD: 0,
                 mostrarCalzos: false,
-                azim: rumbo * _rad,
+                // Vista FIJA: la autocaravana no gira nunca en la pantalla.
+                // Lo que gira con el rumbo es el cielo (ver _enEsfera).
+                azim: _azimVista * _rad,
                 color: const Color(0xFF4ADE80),
                 lineColor: Colors.white.withValues(alpha: 0.5),
                 textColor: Colors.white.withValues(alpha: 0.85),
