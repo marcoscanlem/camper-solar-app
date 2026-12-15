@@ -293,7 +293,7 @@ class _InclinometroPageState extends State<InclinometroPage>
   bool _primera = true;
 
   // Estabilidad de la medida: 0 = rápido, 1 = normal, 2 = estable.
-  int _estabilidad = 1;
+  int _estabilidad = 2;
 
   double _via = 200;
   double _batalla = 380;
