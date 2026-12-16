@@ -1,15 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'idiomas.dart';
 
 // ---------------------------------------------------------------------------
-// MODO PRUEBA: permite activar/desactivar premium con un botón para probar.
-// IMPORTANTE: poner en false ANTES de subir la versión a Play Store.
+// MODO PRUEBA: muestra un botón para activar/desactivar premium sin comprar.
+// Déjalo en false para publicar. Ponlo en true solo para probar funciones.
 // ---------------------------------------------------------------------------
-const bool kPremiumTestMode = true;
+const bool kPremiumTestMode = false;
 
-// Texto del precio (cuando exista la compra real se leerá de Play Console).
+// ID del producto de compra única creado en Play Console
+// (Monetizar > Productos > Productos integrados en la aplicación).
+// Tiene que ser EXACTAMENTE igual que el que crees allí.
+const String kPremiumProductId = 'premium_camperpro';
+
+// Precio de reserva: la pantalla muestra el precio real que devuelve
+// Google Play (ya con tu moneda y con impuestos).
 const String kPremiumPriceText = '1,99 €';
 
 // ---------------------------------------------------------------------------
@@ -195,13 +204,6 @@ const Map<String, List<String>> _tx = {
     'Paiement unique. Sans abonnement.',
     'Pagamento unico. Nessun abbonamento.',
   ],
-  'p_compra': [
-    'La compra estará disponible en la próxima versión.',
-    'Purchasing will be available in the next version.',
-    'Der Kauf ist in der nächsten Version verfügbar.',
-    "L'achat sera disponible dans la prochaine version.",
-    "L'acquisto sarà disponibile nella prossima versione.",
-  ],
   'p_unlock': [
     'Desbloquear Premium · {0}',
     'Unlock Premium · {0}',
@@ -216,10 +218,52 @@ const Map<String, List<String>> _tx = {
     "Restaurer l'achat",
     'Ripristina acquisto',
   ],
+  'p_cargando': [
+    'Cargando precio…',
+    'Loading price…',
+    'Preis wird geladen…',
+    'Chargement du prix…',
+    'Caricamento prezzo…',
+  ],
+  'p_no_disp': [
+    'La compra no está disponible ahora. Comprueba tu conexión y que Google Play esté actualizado.',
+    'Purchasing is not available right now. Check your connection and that Google Play is up to date.',
+    'Der Kauf ist gerade nicht verfügbar. Prüfe deine Verbindung und ob Google Play aktuell ist.',
+    "L'achat n'est pas disponible pour le moment. Vérifiez votre connexion et que Google Play est à jour.",
+    "L'acquisto non è disponibile al momento. Controlla la connessione e che Google Play sia aggiornato.",
+  ],
+  'p_reintentar': [
+    'Reintentar',
+    'Retry',
+    'Erneut versuchen',
+    'Réessayer',
+    'Riprova',
+  ],
+  'p_error': [
+    'No se ha podido completar la compra. Si ya compraste Premium, pulsa «Restaurar compra».',
+    'The purchase could not be completed. If you already bought Premium, tap “Restore purchase”.',
+    'Der Kauf konnte nicht abgeschlossen werden. Wenn du Premium schon gekauft hast, tippe auf „Kauf wiederherstellen“.',
+    "Impossible de finaliser l'achat. Si vous avez déjà acheté Premium, appuyez sur « Restaurer l'achat ».",
+    "Impossibile completare l'acquisto. Se hai già acquistato Premium, tocca «Ripristina acquisto».",
+  ],
+  'p_pendiente': [
+    'Pago pendiente. Premium se activará cuando Google Play lo confirme.',
+    'Payment pending. Premium will be activated when Google Play confirms it.',
+    'Zahlung ausstehend. Premium wird aktiviert, sobald Google Play es bestätigt.',
+    'Paiement en attente. Premium sera activé dès que Google Play le confirmera.',
+    'Pagamento in sospeso. Premium si attiverà quando Google Play lo confermerà.',
+  ],
+  'p_restaurando': [
+    'Buscando tu compra en Google Play… Si ya compraste Premium con esta cuenta, se activará en unos segundos.',
+    'Looking for your purchase on Google Play… If you already bought Premium with this account, it will be activated in a few seconds.',
+    'Suche deinen Kauf bei Google Play… Wenn du Premium mit diesem Konto gekauft hast, wird es in wenigen Sekunden aktiviert.',
+    "Recherche de votre achat sur Google Play… Si vous avez déjà acheté Premium avec ce compte, il sera activé dans quelques secondes.",
+    'Ricerca del tuo acquisto su Google Play… Se hai già acquistato Premium con questo account, si attiverà in pochi secondi.',
+  ],
 };
 
 // ---------------------------------------------------------------------------
-// Estado premium (se guarda en el móvil)
+// Estado premium (se guarda en el móvil) y compra con Google Play Billing
 // ---------------------------------------------------------------------------
 class PremiumService extends ChangeNotifier {
   PremiumService._();
@@ -227,9 +271,29 @@ class PremiumService extends ChangeNotifier {
 
   static const String _kKey = 'premium_unlocked_v1';
 
+  final InAppPurchase _iap = InAppPurchase.instance;
+  StreamSubscription<List<PurchaseDetails>>? _sub;
+
   bool _isPremium = false;
   bool get isPremium => _isPremium;
 
+  ProductDetails? _product;
+
+  /// Producto real de Google Play (con el precio ya en tu moneda).
+  ProductDetails? get product => _product;
+
+  bool _loading = false;
+  bool get loading => _loading;
+
+  bool _buying = false;
+  bool get buying => _buying;
+
+  String? _message;
+
+  /// Clave (de _tx) del aviso que se muestra bajo el botón de compra.
+  String? get message => _message;
+
+  /// Se llama al arrancar la app: carga lo guardado y conecta con Google Play.
   Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -238,11 +302,126 @@ class PremiumService extends ChangeNotifier {
       _isPremium = false;
     }
     notifyListeners();
+
+    await initStore();
+  }
+
+  /// Conecta con Google Play, lee el precio y, si aún no eres premium,
+  /// busca en silencio una compra anterior (por si reinstalaste la app).
+  Future<void> initStore() async {
+    if (_loading) return;
+
+    _loading = true;
+    notifyListeners();
+
+    try {
+      _sub ??= _iap.purchaseStream.listen(
+        _onPurchases,
+        onError: (_) {
+          _buying = false;
+          _message = 'p_error';
+          notifyListeners();
+        },
+      );
+
+      final disponible = await _iap.isAvailable();
+
+      if (disponible) {
+        final r = await _iap.queryProductDetails({kPremiumProductId});
+
+        _product = r.productDetails.isEmpty ? null : r.productDetails.first;
+
+        if (!_isPremium) await _iap.restorePurchases();
+      }
+    } catch (_) {
+      // Sin Google Play o sin conexión: la pantalla ofrece reintentar.
+    }
+
+    _loading = false;
+    notifyListeners();
+  }
+
+  Future<void> _onPurchases(List<PurchaseDetails> compras) async {
+    for (final p in compras) {
+      if (p.productID == kPremiumProductId) {
+        switch (p.status) {
+          case PurchaseStatus.pending:
+            _buying = true;
+            _message = 'p_pendiente';
+            break;
+          case PurchaseStatus.purchased:
+          case PurchaseStatus.restored:
+            _buying = false;
+            _message = null;
+            await setPremium(true);
+            break;
+          case PurchaseStatus.error:
+            _buying = false;
+            _message = 'p_error';
+            break;
+          case PurchaseStatus.canceled:
+            _buying = false;
+            _message = null;
+            break;
+        }
+      }
+
+      // Hay que confirmar la compra a Google Play; si no, la devuelve
+      // (reembolsa) pasados unos días.
+      if (p.pendingCompletePurchase) {
+        try {
+          await _iap.completePurchase(p);
+        } catch (_) {}
+      }
+    }
+
+    notifyListeners();
+  }
+
+  /// Abre el pago de Google Play.
+  Future<void> buy() async {
+    final p = _product;
+
+    if (p == null || _buying) return;
+
+    _buying = true;
+    _message = null;
+    notifyListeners();
+
+    try {
+      final ok = await _iap.buyNonConsumable(
+        purchaseParam: PurchaseParam(productDetails: p),
+      );
+
+      if (!ok) {
+        _buying = false;
+        _message = 'p_error';
+        notifyListeners();
+      }
+    } catch (_) {
+      _buying = false;
+      _message = 'p_error';
+      notifyListeners();
+    }
+  }
+
+  /// Recupera una compra hecha antes con la misma cuenta de Google.
+  Future<void> restore() async {
+    _message = 'p_restaurando';
+    notifyListeners();
+
+    try {
+      await _iap.restorePurchases();
+    } catch (_) {
+      _message = 'p_error';
+      notifyListeners();
+    }
   }
 
   Future<void> setPremium(bool value) async {
     _isPremium = value;
     notifyListeners();
+
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_kKey, value);
@@ -319,15 +498,81 @@ const List<_Feature> _features = [
   _Feature(Icons.nightlight_round, 'f5_t', 'f5_s'),
 ];
 
-class PremiumPage extends StatelessWidget {
+class PremiumPage extends StatefulWidget {
   const PremiumPage({super.key});
 
-  void _buy(BuildContext context) {
-    // Aquí irá la compra real (paso 4, con in_app_purchase).
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(tr(_tx, 'p_compra')),
-      ),
+  @override
+  State<PremiumPage> createState() => _PremiumPageState();
+}
+
+class _PremiumPageState extends State<PremiumPage> {
+  @override
+  void initState() {
+    super.initState();
+
+    // Si el precio aún no se ha cargado (sin conexión al abrir la app),
+    // se intenta de nuevo al entrar aquí.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final s = PremiumService.instance;
+
+      if (!s.isPremium && s.product == null) s.initStore();
+    });
+  }
+
+  Widget _zonaCompra(PremiumService s) {
+    final precio = s.product?.price ?? kPremiumPriceText;
+    final sinProducto = s.product == null;
+
+    final String etiqueta;
+
+    if (sinProducto && s.loading) {
+      etiqueta = tr(_tx, 'p_cargando');
+    } else {
+      etiqueta = tr(_tx, 'p_unlock', [precio]);
+    }
+
+    return Column(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: (sinProducto || s.buying) ? null : s.buy,
+            icon: s.buying
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.lock_open),
+            label: Text(etiqueta),
+          ),
+        ),
+        if (sinProducto && !s.loading) ...[
+          const SizedBox(height: 8),
+          Text(
+            tr(_tx, 'p_no_disp'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white60, fontSize: 12),
+          ),
+          TextButton(
+            onPressed: s.initStore,
+            child: Text(tr(_tx, 'p_reintentar')),
+          ),
+        ],
+        TextButton(
+          onPressed: s.buying ? null : s.restore,
+          child: Text(tr(_tx, 'p_restore')),
+        ),
+        if (s.message != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              tr(_tx, s.message!),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _kAmber, fontSize: 12),
+            ),
+          ),
+      ],
     );
   }
 
@@ -336,7 +581,8 @@ class PremiumPage extends StatelessWidget {
     return AnimatedBuilder(
       animation: PremiumService.instance,
       builder: (context, _) {
-        final on = PremiumService.instance.isPremium;
+        final s = PremiumService.instance;
+        final on = s.isPremium;
         return Scaffold(
           backgroundColor: _kBg,
           appBar: AppBar(
@@ -415,20 +661,7 @@ class PremiumPage extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: 8),
-                if (!on) ...[
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () => _buy(context),
-                      icon: const Icon(Icons.lock_open),
-                      label: Text(tr(_tx, 'p_unlock', [kPremiumPriceText])),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => _buy(context),
-                    child: Text(tr(_tx, 'p_restore')),
-                  ),
-                ],
+                if (!on) _zonaCompra(s),
                 if (kPremiumTestMode) ...[
                   const Divider(height: 32, color: Colors.white12),
                   const Text(
