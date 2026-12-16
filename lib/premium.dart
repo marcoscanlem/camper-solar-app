@@ -269,7 +269,7 @@ class PremiumService extends ChangeNotifier {
   PremiumService._();
   static final PremiumService instance = PremiumService._();
 
-  static const String _kKey = 'premium_unlocked_v1';
+  static const String _kKey = 'premium_unlocked_v2';
 
   final InAppPurchase _iap = InAppPurchase.instance;
   StreamSubscription<List<PurchaseDetails>>? _sub;
