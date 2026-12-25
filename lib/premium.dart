@@ -78,6 +78,20 @@ const Map<String, List<String>> _tx = {
     'Enregistrez tous les endroits où vous stationnez, pas un seul',
     'Salva tutti i posti dove parcheggi, non solo uno',
   ],
+  'f11_t': [
+    'Modo Ruta',
+    'Route mode',
+    'Routenmodus',
+    'Mode itinéraire',
+    'Modalità percorso',
+  ],
+  'f11_s': [
+    'Ordena los sitios que quieres visitar y abre el recorrido en Google Maps',
+    'Sort the places you want to visit and open the trip in Google Maps',
+    'Sortiert deine Ziele und öffnet die Tour in Google Maps',
+    'Classez les lieux à visiter et ouvrez le trajet dans Google Maps',
+    'Ordina i luoghi da visitare e apri il percorso in Google Maps',
+  ],
   'f8_t': [
     'Equipos ilimitados',
     'Unlimited appliances',
@@ -489,6 +503,7 @@ const List<_Feature> _features = [
   _Feature(Icons.straighten, 'f1_t', 'f1_s'),
   _Feature(Icons.volume_up, 'f6_t', 'f6_s'),
   _Feature(Icons.place, 'f7_t', 'f7_s'),
+  _Feature(Icons.route, 'f11_t', 'f11_s'),
   _Feature(Icons.electrical_services, 'f8_t', 'f8_s'),
   _Feature(Icons.checklist, 'f9_t', 'f9_s'),
   _Feature(Icons.wb_sunny, 'f10_t', 'f10_s'),
