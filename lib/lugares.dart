@@ -17,7 +17,7 @@ import 'ruta.dart';
 ///  - la ubicación GPS de donde has aparcado,
 ///  - enlaces de Google Maps (por ejemplo, un parking que has visto),
 ///  - direcciones escritas o coordenadas.
-/// Todo se guarda SOLO en el móvil.
+/// Los lugares se guardan en el móvil (la ruta busca nombres en OpenStreetMap).
 ///
 /// GRATIS:  hasta [kFreeMaxPlaces] lugares (definido en premium.dart).
 /// PREMIUM: todos los que quieras.
@@ -245,11 +245,11 @@ const Map<String, List<String>> _tx = {
     'Non hai ancora salvato nessun luogo.',
   ],
   'privacidad': [
-    'Las ubicaciones y enlaces se guardan solo en tu móvil y no se envían a ningún servidor. La app solo usa el GPS cuando pulsas el botón.',
-    'Locations and links are saved only on your phone and are not sent to any server. The app only uses GPS when you tap the button.',
-    'Standorte und Links werden nur auf deinem Handy gespeichert und an keinen Server gesendet. Die App nutzt GPS nur, wenn du die Schaltfläche tippst.',
-    'Les positions et les liens sont enregistrés uniquement sur votre téléphone et ne sont envoyés à aucun serveur. L\'appli n\'utilise le GPS que lorsque vous appuyez sur le bouton.',
-    'Le posizioni e i link vengono salvati solo sul tuo telefono e non sono inviati a nessun server. L\'app usa il GPS solo quando tocchi il pulsante.',
+    'Tus lugares se guardan en tu móvil. Al calcular una ruta, los nombres se buscan en OpenStreetMap.',
+    'Your places are saved on your phone. When calculating a route, names are searched on OpenStreetMap.',
+    'Deine Orte werden auf dem Handy gespeichert. Für Routen werden die Namen bei OpenStreetMap gesucht.',
+    'Vos lieux restent sur votre téléphone. Pour un itinéraire, les noms sont recherchés sur OpenStreetMap.',
+    'I luoghi restano sul telefono. Per il percorso, i nomi vengono cercati su OpenStreetMap.',
   ],
 };
 
@@ -963,7 +963,10 @@ class _LugaresPageState extends State<LugaresPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LugaresConRuta(lugares: _paginaLugares(context));
+
+  Widget _paginaLugares(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final premium = PremiumService.instance.isPremium;
