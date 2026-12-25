@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cabecera.dart';
 import 'idiomas.dart';
 import 'inclinometro.dart';
 import 'premium.dart';
@@ -2047,9 +2048,9 @@ class _OrientacionSolarPageState extends State<OrientacionSolarPage>
     final norte = (la ?? 1) >= 0;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr(_tx, 'titulo')),
-        actions: const [IdiomaButton(), PremiumButton()],
+      appBar: CamperAppBar(
+        icono: Icons.wb_sunny,
+        titulo: tr(_tx, 'titulo'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
