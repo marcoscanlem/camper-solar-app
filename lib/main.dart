@@ -9,6 +9,7 @@ import 'orientacion_solar.dart';
 import 'checklist.dart';
 import 'informe_pdf.dart';
 import 'premium.dart';
+import 'cabecera.dart';
 import 'idiomas.dart';
 
 Future<void> main() async {
@@ -410,7 +411,8 @@ class CamperSolarApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(
           seedColor: kBlue,
           brightness: Brightness.dark,
-        ),
+        ).copyWith(surface: kBg, surfaceContainerLow: kCard),
+        appBarTheme: const AppBarTheme(backgroundColor: kCard),
         navigationBarTheme: NavigationBarThemeData(
           labelTextStyle: WidgetStateProperty.all(
             const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
@@ -471,7 +473,11 @@ class _MainShellState extends State<MainShell> {
       bottomNavigationBar: NavigationBar(
         backgroundColor: kCard,
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: (i) {
+          // Quita avisos de la pantalla anterior.
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          setState(() => _tab = i);
+        },
         destinations: [
           NavigationDestination(
             icon: Icon(Icons.solar_power_outlined),
@@ -814,24 +820,9 @@ class _CamperHomePageState extends State<CamperHomePage>
         : 0.0;
 
     return Scaffold(
-      appBar: AppBar(
-        actions: const [IdiomaButton(), PremiumButton()],
-        backgroundColor: kCard,
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: op(kBlue, 0.2),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(Icons.solar_power, color: kAmber, size: 26),
-            ),
-            const SizedBox(width: 12),
-            const Text('CamperPro',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-          ],
-        ),
+      appBar: CamperAppBar(
+        icono: Icons.solar_power,
+        titulo: tr(_tx, 'tab_energia'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -839,10 +830,6 @@ class _CamperHomePageState extends State<CamperHomePage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (widget.onOpenInclinometro != null) ...[
-                _buildLevelBanner(),
-                const SizedBox(height: 16),
-              ],
               _buildDiagramCard(
                 isSelfSufficient: isSelfSufficient,
                 totalInput: totalInput,
@@ -1061,53 +1048,6 @@ class _CamperHomePageState extends State<CamperHomePage>
           ),
         );
       },
-    );
-  }
-
-  // Tarjeta visible para entrar al inclinómetro
-  Widget _buildLevelBanner() {
-    return InkWell(
-      onTap: widget.onOpenInclinometro,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [op(kAmber, 0.22), op(kAmber, 0.08)],
-          ),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: op(kAmber, 0.5)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: op(kAmber, 0.25),
-              ),
-              child: const Icon(Icons.local_parking, color: kAmber, size: 26),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(tr(_tx, 'nivelar_t'),
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 15)),
-                  SizedBox(height: 2),
-                  Text(
-                    tr(_tx, 'nivelar_s'),
-                    style: TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: kAmber),
-          ],
-        ),
-      ),
     );
   }
 
