@@ -845,10 +845,13 @@ class _LugaresPageState extends State<LugaresPage> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(16, 12, 4, 14),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.5),
+          color: (l.enlace != null
+                  ? const Color(0xFF38BDF8)
+                  : const Color(0xFF4ADE80))
+              .withValues(alpha: 0.55),
         ),
       ),
       child: Column(
@@ -856,9 +859,14 @@ class _LugaresPageState extends State<LugaresPage> {
         children: [
           Row(
             children: [
-              Icon(
-                l.enlace != null ? Icons.link : Icons.place,
-                color: const Color(0xFFFBBF24),
+              CircleAvatar(
+                backgroundColor: l.enlace != null
+                    ? const Color(0xFF38BDF8)
+                    : const Color(0xFF4ADE80),
+                child: Icon(
+                  l.enlace != null ? Icons.place : Icons.local_parking,
+                  color: const Color(0xFF0F172A),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -972,29 +980,44 @@ class _LugaresPageState extends State<LugaresPage> {
     final premium = PremiumService.instance.isPremium;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr(_tx, 'titulo')),
-        actions: const [IdiomaButton()],
-      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: cs.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(18),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  const Color(0xFFF97316).withValues(alpha: 0.35),
+                  const Color(0xFF38BDF8).withValues(alpha: 0.12),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(22),
               border: Border.all(
-                color: cs.outlineVariant.withValues(alpha: 0.5),
+                color: const Color(0xFFFBBF24).withValues(alpha: 0.55),
               ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  tr(_tx, 'guardar_sitio'),
-                  style: tt.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                Row(
+                  children: [
+                    const CircleAvatar(
+                      radius: 24,
+                      backgroundColor: Color(0xFFFBBF24),
+                      child: Icon(Icons.rv_hookup, color: Color(0xFF0F172A)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        tr(_tx, 'guardar_sitio'),
+                        style: tt.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 6),
                 Text(
