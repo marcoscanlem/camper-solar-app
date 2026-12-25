@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cabecera.dart';
 import 'idiomas.dart';
 import 'premium.dart';
 
@@ -1096,27 +1097,11 @@ class _ChecklistPageState extends State<ChecklistPage> {
     final acento2 = _salir ? _kNaranja : _kAzul;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: _kCard,
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: acento.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(Icons.fact_check, color: acento, size: 24),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              tr(_tx, 'titulo'),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-        actions: [
-          const IdiomaButton(),
+      appBar: CamperAppBar(
+        icono: Icons.fact_check,
+        titulo: tr(_tx, 'titulo'),
+        color: acento,
+        acciones: [
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'desmarcar') _desmarcarTodo();
