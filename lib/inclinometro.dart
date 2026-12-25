@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cabecera.dart';
 import 'idiomas.dart';
 import 'premium.dart';
 
@@ -28,6 +29,20 @@ const double _kAzimInicial = 2.5;
 // ======================================================
 
 const Map<String, List<String>> _tx = {
+  'nivelar_t': [
+    'Nivelar al aparcar',
+    'Level when parking',
+    'Beim Parken ausrichten',
+    'Se mettre à niveau en se garant',
+    'Livellare al parcheggio',
+  ],
+  'nivelar_s': [
+    'Mide la inclinación con el móvil y te dice cuántos cm calzar cada rueda.',
+    'Measures the tilt with your phone and tells you how many cm to raise each wheel.',
+    'Misst die Neigung mit dem Handy und zeigt, wie viele cm jedes Rad unterlegt werden muss.',
+    "Mesure l'inclinaison avec votre téléphone et indique de combien de cm caler chaque roue.",
+    "Misura l'inclinazione con il telefono e indica di quanti cm rialzare ogni ruota.",
+  ],
   'titulo': ['Inclinómetro', 'Inclinometer', 'Neigungsmesser', 'Inclinomètre', 'Inclinometro'],
   'calibrado': ['Calibrado', 'Calibrated', 'Kalibriert', 'Calibré', 'Calibrato'],
   'recto': ['Recto', 'Level', 'Gerade', 'Droit', 'Dritto'],
@@ -649,29 +664,56 @@ class _InclinometroPageState extends State<InclinometroPage>
     final colorEstado = _colorPara(peor);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr(_tx, 'titulo')),
-        actions: [
-          if (_estaCalibrado)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Chip(
-                visualDensity: VisualDensity.compact,
-                avatar: Icon(
-                  Icons.tune,
-                  size: 16,
-                  color: cs.primary,
-                ),
-                label: Text(tr(_tx, 'calibrado')),
-              ),
-            ),
-          const IdiomaButton(),
-          const PremiumButton(),
-        ],
+      appBar: CamperAppBar(
+        icono: Icons.straighten,
+        titulo: tr(_tx, 'titulo'),
+        color: const Color(0xFF4ADE80),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFBBF24).withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: const Color(0xFFFBBF24).withValues(alpha: 0.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.local_parking, color: Color(0xFFFBBF24)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr(_tx, 'nivelar_t'),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        tr(_tx, 'nivelar_s'),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_estaCalibrado)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Chip(
+                visualDensity: VisualDensity.compact,
+                avatar: Icon(Icons.tune, size: 16, color: cs.primary),
+                label: Text(tr(_tx, 'calibrado')),
+              ),
+            ),
+
           // ---------- DOS RELOJES: LATERAL Y FRONTAL ----------
           Container(
             padding: const EdgeInsets.symmetric(
