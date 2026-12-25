@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'cabecera.dart';
 import 'idiomas.dart';
 import 'premium.dart';
 
@@ -121,9 +122,10 @@ class LugaresConRuta extends StatelessWidget {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(tr(_tx, 'titulo')),
-          actions: const [IdiomaButton()],
+        appBar: CamperAppBar(
+          icono: Icons.place,
+          titulo: tr(_tx, 'titulo'),
+          color: const Color(0xFF38BDF8),
           bottom: TabBar(
             indicatorColor: const Color(0xFFFBBF24),
             labelColor: const Color(0xFFFBBF24),
