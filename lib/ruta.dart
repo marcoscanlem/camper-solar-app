@@ -11,8 +11,10 @@ import 'premium.dart';
 
 // Textos: español, English, Deutsch, Français, Italiano
 const Map<String, List<String>> _tx = {
-  'lugares': ['Lugares', 'Places', 'Orte', 'Lieux', 'Luoghi'],
-  'ruta': ['Ruta', 'Route', 'Route', 'Itinéraire', 'Percorso'],
+  'lugares': ['Mis sitios', 'My places', 'Meine Orte', 'Mes lieux', 'I miei luoghi'],
+  'titulo': ['Lugares', 'Places', 'Orte', 'Lieux', 'Luoghi'],
+  'mi_ruta': ['Planifica tu ruta', 'Plan your route', 'Route planen', 'Planifiez votre trajet', 'Pianifica il percorso'],
+  'ruta': ['Mi ruta', 'My route', 'Meine Route', 'Mon itinéraire', 'Il mio percorso'],
   'ayuda': [
     'Marca los sitios que quieres visitar y calcula el mejor orden.',
     'Tick the places you want to visit and calculate the best order.',
@@ -119,26 +121,19 @@ class LugaresConRuta extends StatelessWidget {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              TabBar(
-                tabs: [
-                  Tab(icon: const Icon(Icons.place), text: tr(_tx, 'lugares')),
-                  Tab(icon: const Icon(Icons.route), text: tr(_tx, 'ruta')),
-                ],
-              ),
-              Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: true,
-                  child: TabBarView(children: [lugares, const _RutaTab()]),
-                ),
-              ),
+        appBar: AppBar(
+          title: Text(tr(_tx, 'titulo')),
+          actions: const [IdiomaButton()],
+          bottom: TabBar(
+            indicatorColor: const Color(0xFFFBBF24),
+            labelColor: const Color(0xFFFBBF24),
+            tabs: [
+              Tab(icon: const Icon(Icons.place), text: tr(_tx, 'lugares')),
+              Tab(icon: const Icon(Icons.route), text: tr(_tx, 'ruta')),
             ],
           ),
         ),
+        body: TabBarView(children: [lugares, const _RutaTab()]),
       ),
     );
   }
@@ -464,7 +459,12 @@ class _RutaTabState extends State<_RutaTab> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(tr(_tx, 'ayuda'), style: tt.bodyMedium),
+        _Cabecera(
+          icono: Icons.route,
+          titulo: tr(_tx, 'mi_ruta'),
+          texto: tr(_tx, 'ayuda'),
+        ),
+        const SizedBox(height: 8),
         SwitchListTile(
           title: Text(tr(_tx, 'desde_aqui')),
           value: _desdeAqui,
@@ -479,18 +479,38 @@ class _RutaTabState extends State<_RutaTab> {
           controller: _ciudad,
           textCapitalization: TextCapitalization.words,
           onChanged: (_) => _cambiar(() {}),
-          decoration: InputDecoration(labelText: tr(_tx, 'ciudad')),
+          decoration: InputDecoration(
+            labelText: tr(_tx, 'ciudad'),
+            prefixIcon: const Icon(Icons.location_city),
+            filled: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
         ),
-        const Divider(),
+        const SizedBox(height: 12),
         for (final p in _puntos)
-          CheckboxListTile(
-            title: Text(p.nombre),
-            value: _marcados.contains(p),
-            onChanged: p.ok || p.buscable
-                ? (v) => _cambiar(
-                      () => v == true ? _marcados.add(p) : _marcados.remove(p),
-                    )
-                : null,
+          Card(
+            color: _marcados.contains(p)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
+                : const Color(0xFF1E293B),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(
+                color: _marcados.contains(p)
+                    ? const Color(0xFF38BDF8)
+                    : Colors.white12,
+              ),
+            ),
+            child: CheckboxListTile(
+              secondary: const Icon(Icons.place, color: Color(0xFFFBBF24)),
+              title: Text(p.nombre),
+              value: _marcados.contains(p),
+              onChanged: p.ok || p.buscable
+                  ? (v) => _cambiar(
+                        () =>
+                            v == true ? _marcados.add(p) : _marcados.remove(p),
+                      )
+                  : null,
+            ),
           ),
         const SizedBox(height: 8),
         FilledButton.icon(
@@ -508,16 +528,11 @@ class _RutaTabState extends State<_RutaTab> {
         if (_ruta.isNotEmpty) ...[
           const SizedBox(height: 16),
           for (var i = 0; i < _ruta.length; i++)
-            ListTile(
-              leading: CircleAvatar(child: Text('${i + 1}')),
-              title: Text(_ruta[i].nombre),
-              subtitle: _ruta[i].direccion == null
-                  ? null
-                  : Text(
-                      _ruta[i].direccion!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+            _Parada(
+              numero: i + 1,
+              ultima: i == _ruta.length - 1,
+              nombre: _ruta[i].nombre,
+              direccion: _ruta[i].direccion,
             ),
           Text(
             tr(_tx, 'total', [
@@ -542,6 +557,138 @@ class _RutaTabState extends State<_RutaTab> {
         ],
         const SizedBox(height: 24),
       ],
+    );
+  }
+}
+
+class _Cabecera extends StatelessWidget {
+  const _Cabecera({
+    required this.icono,
+    required this.titulo,
+    required this.texto,
+  });
+
+  final IconData icono;
+  final String titulo;
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFF38BDF8).withValues(alpha: 0.38),
+            const Color(0xFF4ADE80).withValues(alpha: 0.12),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: const Color(0xFF38BDF8).withValues(alpha: 0.55),
+        ),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: const Color(0xFFFBBF24),
+            child: Icon(icono, size: 30, color: const Color(0xFF0F172A)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titulo,
+                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(texto, style: tt.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Una parada del recorrido, unida a la siguiente por una línea.
+class _Parada extends StatelessWidget {
+  const _Parada({
+    required this.numero,
+    required this.ultima,
+    required this.nombre,
+    this.direccion,
+  });
+
+  final int numero;
+  final bool ultima;
+  final String nombre;
+  final String? direccion;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final color = ultima ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            children: [
+              CircleAvatar(
+                radius: 17,
+                backgroundColor: color,
+                child: Text(
+                  '$numero',
+                  style: const TextStyle(
+                    color: Color(0xFF0F172A),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (!ultima)
+                Expanded(
+                  child: Container(width: 3, color: const Color(0xFF38BDF8)),
+                ),
+            ],
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: color.withValues(alpha: 0.4)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    nombre,
+                    style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  if (direccion != null)
+                    Text(
+                      direccion!,
+                      style: tt.bodySmall,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
