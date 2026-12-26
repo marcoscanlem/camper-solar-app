@@ -1,22 +1,41 @@
-# Política de Privacidad – Autonomía energía autocaravana
+Política de Privacidad – CamperPro: Nivel autocaravana
 
-**Última actualización:** Noviembre de 2026
+Última actualización: 26 de diciembre de 2026
 
-Esta aplicación (**Autonomía energía autocaravana**) ha sido desarrollada como una herramienta de cálculo y estimación de autonomía energética para autocaravanas y vehículos camper.
+CamperPro es una aplicación para autocaravanas y vehículos camper: energía, inclinómetro, lugares y rutas, orientación solar y checklist.
 
-## 1. Recopilación y uso de datos
-* **Sin recopilación de datos personales:** La aplicación no solicita registro, no requiere crear una cuenta y no recopila, almacena ni transmite datos personales identificables (como nombre, correo electrónico, ubicación o identificadores del dispositivo) a servidores externos.
-* **Procesamiento local:** Todos los datos introducidos sobre baterías, paneles solares, cargadores y consumos se procesan únicamente en el dispositivo del usuario.
+1. Datos que se guardan en tu móvil
 
-## 2. Servicios de terceros y publicidad
-* La aplicación no muestra publicidad ni utiliza SDKs de seguimiento publicitario.
+No hay que registrarse ni crear una cuenta. La configuración de energía, la calibración, los lugares guardados, las listas y las ciudades de tus rutas se guardan en tu dispositivo. El desarrollador no los recibe.
 
-## 3. Seguridad
-Al no transmitirse información personal fuera del dispositivo, los datos introducidos permanecen bajo el control exclusivo del usuario en su teléfono.
+2. Ubicación
 
-## 4. Cambios en esta política
-Cualquier actualización de esta política de privacidad se publicará en esta misma página.
+La app usa la ubicación (GPS), con tu permiso, para guardar dónde has aparcado, calcular la posición del sol y la luna y salir desde tu posición al planificar una ruta. Estas coordenadas no se envían al desarrollador.
 
-## 5. Contacto
-Si tienes cualquier duda sobre esta política de privacidad, puedes contactar en:
-**marcoscanlem@hotmail.com**
+3. Búsqueda de lugares para las rutas (OpenStreetMap)
+
+Al calcular una ruta, el nombre de los sitios sin coordenadas y la ciudad que escribas se envían, mediante conexión cifrada (HTTPS), al servicio Nominatim de OpenStreetMap para localizarlos. Como en cualquier conexión a internet, ese servicio recibe tu dirección IP. Consulta su política: https://osmfoundation.org/wiki/Privacy_Policy
+
+4. Google Maps
+
+Cuando pulsas «Cómo llegar», «Ver mapa» o «Abrir en Google Maps», se abre Google Maps con el lugar, la dirección o las coordenadas elegidas. Se aplica la política de privacidad de Google: https://policies.google.com/privacy
+
+5. Compras
+
+La versión Premium se compra a través de Google Play. La app no recibe los datos de tu tarjeta ni de tu forma de pago.
+
+6. Publicidad y seguimiento
+
+La app no muestra publicidad ni utiliza herramientas de seguimiento publicitario.
+
+7. Cómo borrar tus datos
+
+Puedes borrar los lugares desde la app, o todos los datos borrando el almacenamiento de la app en los ajustes de Android o desinstalándola.
+
+8. Cambios en esta política
+
+Las actualizaciones se publicarán en esta misma página.
+
+9. Contacto
+
+marcoscanlem@hotmail.com
