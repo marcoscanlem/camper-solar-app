@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cabecera.dart';
 import 'idiomas.dart';
+import 'mantenimiento.dart';
 import 'premium.dart';
 
 const Color _card = Color(0xFF1E293B);
@@ -10,6 +11,9 @@ const Color _amber = Color(0xFFFBBF24);
 const int _gratis = 1; // vehículos en la versión gratis
 
 const Map<String, List<String>> _tx = {
+  'mant': ['Revisiones', 'Service', 'Wartung', 'Entretien', 'Scadenze'],
+  'ficha': ['Ficha', 'Details', 'Daten', 'Fiche', 'Scheda'],
+  'hist': ['Historial', 'History', 'Verlauf', 'Historique', 'Storico'],
   'titulo': ['Mi vehículo', 'My vehicle', 'Mein Fahrzeug', 'Mon véhicule', 'Il mio veicolo'],
   'anadir': ['Añadir vehículo', 'Add vehicle', 'Fahrzeug hinzufügen', 'Ajouter un véhicule', 'Aggiungi veicolo'],
   'editar': ['Editar ficha', 'Edit details', 'Daten bearbeiten', 'Modifier la fiche', 'Modifica scheda'],
@@ -75,6 +79,7 @@ class _VehiculosPageState extends State<VehiculosPage> {
   static const String _key = 'vehiculos_v1';
   final List<Map<String, String>> _lista = [];
   int _sel = 0;
+  int _vista = 0; // 0 revisiones, 1 ficha, 2 historial
   bool _cargado = false; // evita sobrescribir datos si la carga falla
 
   @override
@@ -146,7 +151,7 @@ class _VehiculosPageState extends State<VehiculosPage> {
     final i = _sel;
     final r = await _abrirFicha(_lista[i]);
     if (r == null || !mounted) return;
-    setState(() => _lista[i] = r);
+    setState(() => _lista[i] = {..._lista[i], ...r});
     _guardar();
   }
 
@@ -199,6 +204,27 @@ class _VehiculosPageState extends State<VehiculosPage> {
           if (v == null)
             Text(tr(_tx, 'vacio'), textAlign: TextAlign.center)
           else ...[
+            SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: 0, label: Text(tr(_tx, 'mant'))),
+                ButtonSegment(value: 1, label: Text(tr(_tx, 'ficha'))),
+                ButtonSegment(value: 2, label: Text(tr(_tx, 'hist'))),
+              ],
+              selected: {_vista},
+              onSelectionChanged: (s) => setState(() => _vista = s.first),
+            ),
+            const SizedBox(height: 12),
+            if (_vista != 1)
+              Mantenimiento(
+                v: v,
+                historial: _vista == 2,
+                onCambio: () {
+                  setState(() {});
+                  _guardar();
+                },
+              )
+            else ...[
             Card(
               color: _card,
               child: Column(
@@ -221,6 +247,7 @@ class _VehiculosPageState extends State<VehiculosPage> {
               label: Text(tr(_tx, 'editar')),
             ),
             TextButton(onPressed: _borrar, child: Text(tr(_tx, 'borrar'))),
+            ],
           ],
         ],
       ),
