@@ -11,6 +11,7 @@ import 'informe_pdf.dart';
 import 'premium.dart';
 import 'cabecera.dart';
 import 'idiomas.dart';
+import 'principal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -426,7 +427,7 @@ class CamperSolarApp extends StatelessWidget {
           tickMarkShape: SliderTickMarkShape.noTickMark,
         ),
       ),
-      home: const MainShell(),
+      home: const Principal(),
       ),
     );
   }
